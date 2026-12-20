@@ -67,6 +67,7 @@ void FRoadGame::NameWardens(){
   Mentor.Body->SetActorEnableCollision(false);Mentor.Body->GetCharacterMovement()->SetComponentTickEnabled(false);
   Mentor.Yaw=T?135:180;Dress(Mentor);Mentor.Body->SetActorHiddenInGame(true);
  }
+ SpawnFrost();
 }
 
 int FRoadGame::NearbyMaster()const{
@@ -118,6 +119,7 @@ void FRoadGame::QuestKill(int I){
  const auto& E=Units[I];
  if(E.Group>=9000)return; // Uncredited practice targets
  Story::OnKill(*this,E);
+ FrostKill(E);
  int* Book=Sheet.Ledger;
  const int T=E.Hunt>=0?E.Hunt/3:Sites.IsValidIndex(E.SiteId)?Sites[E.SiteId].Tier:0;
  if(E.Hunt>=0){
@@ -193,6 +195,7 @@ void FRoadGame::HuntStrike(int I,float Damage){
 bool FRoadGame::QuestPin(V& Pt,FString& Title)const{
  const int* Book=Sheet.Ledger;
  const int Pin=Book[QTrack];
+ if(FrostTracked()){Pt=FrostTarget();Title=FrostGoal();return true;}
  const int Task=TaskId();
  if(Pin<1||Pin>36||(Pin==36&&Task<0))return false;
  const int T=Pin<=14?(Pin-1)%7:Pin==36?Task/5:(Pin-15)/3;

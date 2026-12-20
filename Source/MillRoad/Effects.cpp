@@ -49,7 +49,7 @@ void FRoadGame::Effects(){
  };
  static const char* const Tones[]={"ff681f","79dcff","b6aaff","67cfff","fff4af","ffd570","36ff9f","87ffce","97fb5e","ffca85","ffa537","fc2557","59bc97"};
  static const char* const BladeColors[]={"ff9333","ffcc80","69baff","b575ff","abefc6","ffc74d","49ffc4"};
- auto Hue=Ink(BladeColors[Sheet.Style()]);
+ auto Hue=Ink(Sheet.FrostBlade()?"81e6ff":BladeColors[Sheet.Style()]);
  // One local bounce light, shared by all visible spells.
  float Brightness=0;
  V LampPos=P.Feet();FLinearColor LampColor=Hue;
@@ -89,6 +89,7 @@ void FRoadGame::Effects(){
 #include "SpellFX.inl"
 #include "AuraFX.inl"
 #include "GuildFX.inl"
+#include "SwordIce.inl"
  for(int I=1;I<Edge.Num();I++){
   auto& A=Edge[I-1];auto& B=Edge[I];
   if((B.Outer-A.Outer).Size()>178)continue;

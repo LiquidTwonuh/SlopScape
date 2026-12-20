@@ -1,3 +1,36 @@
+ case LegendId::Frostborn:{
+  const float Breath=.69f+.18f*S(T*3.1f)+.11f*S(T*5.3f);
+  // Keep the cold light on the camera side of the two-faced gemstone.
+  const double NearFace=(Viewer-World.GetLocation())|X;
+  const double Face=NearFace<0?-1.:1.;
+  const V Stone=Local(0,Face*10.8,17);
+  Paint.Mark(Glow,Stone,Z,24,27,Ice,Power*Breath*.81f);
+  Paint.Mark(Glint,Stone,Z,8,12,Moon,Power*Pulse);
+  const float Tide=FMath::Frac(T*.41f);
+  Paint.Mark(Glint,Local(0,Face*3.6,36+80*Tide),Y,4,9,Moon,Power*S(Tide*PI));
+  // Luminous thread just outside the sharpened edge. A thin inner
+  // filament catches the light under alternating turns of the braid.
+  for(int Side:{-1,1}){
+   Paint.Ribbon(20,1.5f,Ice,Power*Breath,[&](float U){
+    return Local(Side*(12.1f-4.2f*U+1.25f*S(17*U)),Face*2.3,27+102*U);
+   },.58f);
+   Paint.Ribbon(30,.94f,Moon,Power*Breath,[&](float U){
+    return Local(Side*2.35*S(10*PI*U),Face*3.61,36+80*U);
+   },.13f);
+  }
+  // Vapor spills down in world space. Isolated facets orbit the blade
+  // for one cycle before vanishing, with no extra gameplay particles.
+  const int Count=Rich?12:6;
+  for(int I=0;I<Count;++I){
+   const float Seed=I*2.399963f,Age=FMath::Frac(.75f*T+.618f*I);
+   const float Life=S(Age*PI)*Power;
+   const V Ray=X*C(Seed+Age)+Y*S(Seed+Age);
+   const V Spot=Local(0,0,28+99*FMath::Frac(.382f*I+.17f))+Ray*(11+14*Age)-Up*(31*Age*Age);
+   if(I%2==0)Paint.Mark(ERelicBrush::Mist,Spot,Up,11,18,Ice,.35f*Life,Seed);
+   else Paint.Mark(Glint,Spot,Z,2.4,4.2,Moon,.92f*Life);
+  }
+  break;
+ }
  case LegendId::SloppyToppy:
  case LegendId::Assbringer:{
   const bool Staff=Relic->Id==LegendId::SloppyToppy;

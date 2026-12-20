@@ -34,7 +34,6 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("PursuitReel"))){
   Held.Reset();TrialBuild(6,Weapons[Film.Take]);ToastTime=0;
   Sandbox.Freeze=Sandbox.Immortal=Sandbox.Passive=false;
   if(auto* Hud=PC->GetHUD())Hud->bShowHUD=false;
-  for(auto& Item:Sheet.Kit)Item.Sigil=0;
   Sheet.Nodes[Sheet.Style()]=0;
   Move(0,-5.8f,0);Locked=Id;
   if(!Units.IsValidIndex(Id)){

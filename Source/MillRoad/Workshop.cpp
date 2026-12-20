@@ -81,7 +81,7 @@ void FRoadGame::SandboxButton(int Id){
  if(Id==1514){BeginSandbox();SetPage(Stats);return;}
  if(Id==1515){BeginSandbox();SetPage(Tree);return;}
  if(Id==1740){BeginSandbox();Button(860);return;}
- if(Id>=1791&&Id<=1795){
+ if(Id>=1791&&Id<=1796){
   const bool WeaponTrial=Id>=1794;
   const bool Black=Id==1792,Adamant=Id==1793;
   const int Arena=WeaponTrial?0:(Black||Adamant)?HuntIsland(Adamant):
@@ -102,13 +102,14 @@ void FRoadGame::SandboxButton(int Id){
    const bool Sword=Id==1795;
    const int Prior=Sheet.Items.Num();
    Sheet.Marks=Sword?Hero::AshAccepted:Hero::ReefChart;
-   DragonWin(Sword?3:2);
+   if(Id==1796)Sheet.Items.Add(FrostSword());
+   else DragonWin(Sword?3:2);
    if(Sheet.Items.Num()!=Prior+1||!Sheet.Items.Last().Bound()){
     Notice(TEXT("Trial weapon unavailable"));return;
    }
    Sheet.Kit[5]=Sheet.Items.Pop(EAllowShrinking::No);
-   Sheet.Marks=Sword?Hero::AshGiven:Hero::StaffGiven;
-   if(!Sword){Sheet.Training[0]=0;Sheet.MonkTraining=Hero::PracticeAt(99);}
+   Sheet.Marks=Id==1796?0:Sword?Hero::AshGiven:Hero::StaffGiven;
+   if(Id==1794){Sheet.Training[0]=0;Sheet.MonkTraining=Hero::PracticeAt(99);}
    DirtyPortrait=true;
   }
   Sync();Units[0].HP=Units[0].Max;Stamina=Sheet.Stamina();
@@ -117,7 +118,7 @@ void FRoadGame::SandboxButton(int Id){
   if(Adamant)Notice(TEXT("Mirror Atoll"),KeyText(10)+TEXT("    Ring the drowned bell    /    Saving off"),4);
   if(WeaponTrial){
    Pose(Units[0],0);
-   Notice(Id==1794?TEXT("Monk staff    /    Level 99"):TEXT("Assbringer    /    Level 99"),
+   Notice(Id==1796?TEXT("Frostborn    /    Level 99"):Id==1794?TEXT("Monk staff    /    Level 99"):TEXT("Assbringer    /    Level 99"),
           KeyText(36)+TEXT("    Talents        ")+KeyText(40)+TEXT("    Restore character    /    Saving off"),4);
   }
   return;
@@ -129,7 +130,6 @@ void FRoadGame::SandboxButton(int Id){
  if(Id>=1780&&Id<1783){LabState.Family=Id-1780;return;}
  if(Id>=1560&&Id<1564){LabState.Rarity=Id-1560;return;}
  if(Id>=1570&&Id<1575){LabState.Affix=Id-1570;return;}
- if(Id>=1580&&Id<1587){LabState.Sigil=Id-1580;return;}
  if(Id>=1590&&Id<1594){LabState.Amount=Id==1590?1:Id==1591?10:Id==1592?100:1000;return;}
  if(Id>=1640&&Id<1654){LabState.Foe=Id-1640;return;}
  if(Id>=1660&&Id<1666){LabState.Count=Id-1659;return;}

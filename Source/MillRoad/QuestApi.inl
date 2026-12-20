@@ -17,9 +17,24 @@
   int Supplies=0,Amount=0,Target=0;
  };
  HuntArea Hunts[7];
- int JournalTier=-1,MasterDesk=-1,JournalHunt=-1; // -1 regional quests, 0 Hester, 1 Garran
+ int JournalTier=-1,MasterDesk=-1,JournalHunt=-1; // -1 regional quests, 0 Hester, 1 Garran, 2 Edda
  bool HuntVisible(bool Ash)const;
  void VisitHuntGiver(bool Ash);
+ // The Last Casting is a separate discovery from the ten regular chapters.
+ enum { FrostLead=1,FrostBells,FrostHunt,FrostReturn,FrostDone,FrostPin=37 };
+ Road::Unit Bellfounder;
+ int FrostNotes=0;
+ FVector FrostRack=FVector::ZeroVector;
+ void SpawnFrost();
+ bool AtFrost(bool Rack=false)const;
+ bool FrostTracked()const{return Sheet.Ledger[QTrack]==FrostPin&&Sheet.FrostJob>0&&Sheet.FrostJob<FrostDone;}
+ bool FrostVisible()const{return Trial||Sheet.FrostJob>0||AtFrost();}
+ void FrostHint();
+ bool FrostUse();
+ void FrostButton(int Id);
+ void FrostKill(const Road::Unit& Foe);
+ FVector FrostTarget()const;
+ FString FrostGoal()const;
  int PatrolTier=1,SelectedStory=-1,WatchQuest=-1;
  float WatchTime=0;
  bool ShowContracts=false;

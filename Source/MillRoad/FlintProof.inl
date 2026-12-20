@@ -79,13 +79,11 @@ if(FParse::Param(FCommandLine::Get(),TEXT("FlintProof"))||FParse::Param(FCommand
  if(F.Phase==FlintPhase::Rush)Check(FMath::Abs(O.Yaw-Heading)<.01f,TEXT("steering after lock"));
  if(F.Phase==FlintPhase::Run)Fastest=FMath::Max(Fastest,float(O.Body->GetVelocity().Size2D()));
  if(Pass<=1||Pass==4){
-  // Test two deliberate Quickdraw releases, without a sigil volley
-  // counting as the second hit or a full-draw slow negating the chase.
+  // Test two deliberate Quickdraw releases without a full-draw slow negating the chase.
   if(!T){
    Aura=4;Sheet.Nodes[4]=3;
    // At the cliff, also verify the slow on a live full-draw hit.
    if(Pass==4)Sheet.Nodes[4]|=(1<<2)|(1<<4);
-   Sheet.Kit[0].Sigil=Sheet.Kit[1].Sigil=0;
   }
   if(T<80){
    const V Delta=O.Feet()+Up*174-P.Feet()-Up*150;

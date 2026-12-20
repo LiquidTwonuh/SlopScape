@@ -91,7 +91,7 @@ void FRoadGame::DragonWin(int Kind){
    Notice(TEXT("Assbringer held at Mirror Atoll"),TEXT("Clear one pack slot and ring the bell again."),6);
   }else{
    Gear Sword;Sword.Slot=5;Sword.Style=0;Sword.Tier=5;Sword.Quality=3;Sword.Power=132;Sword.Level=89;
-   Sword.Affix=3;Sword.Sigil=1;Sword.Relic=LegendId::Assbringer;
+   Sword.Affix=3;Sword.Relic=LegendId::Assbringer;
    Sheet.Items.Add(Sword);Sheet.Marks|=Hero::AshGiven;
    Sound(TEXT("rank"));Notice(Sword.Title(),TEXT("Legendary greatsword    /    Return to Garran"),6);
   }
@@ -103,7 +103,7 @@ void FRoadGame::DragonWin(int Kind){
   Notice(TEXT("Staff held at Furnace Reef"),TEXT("Clear one pack slot and strike the glass again."),6);
  }else{
   Gear Staff;Staff.Slot=5;Staff.Style=0;Staff.Tier=6;Staff.Quality=3;Staff.Power=145;Staff.Level=99;
-  Staff.Affix=3;Staff.Sigil=1;Staff.Relic=LegendId::SloppyToppy;
+  Staff.Affix=3;Staff.Relic=LegendId::SloppyToppy;
   Sheet.Items.Add(Staff);Sheet.Marks|=Hero::StaffGiven;Sheet.Points+=3;
   Sound(TEXT("rank"));Notice(Staff.Title(),TEXT("Battle staff proficiency and monk arts unlocked    /    +3 points    /    ")+KeyText(36),6);
  }

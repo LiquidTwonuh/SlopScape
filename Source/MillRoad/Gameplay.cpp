@@ -17,7 +17,7 @@ void FRoadGame::AdvanceBlink(float Seconds){
  }
 }
 void FRoadGame::Sync(){
- TravelAim={};GuidedBranch=false;
+ SwordCast=SwordEcho=-1;SwordFlash=0;PoleVault={};TravelAim={};GuidedBranch=false;
  BranchArt=-1;BranchReset();
  RoadClean(*this);
  Unit& P=Units[0];P.Max=Sheet.HP();P.HP=FMath::Min(P.HP,P.Max);
@@ -41,10 +41,6 @@ void FRoadGame::TrialBuild(int Tier,int Style){
   G.Family=I==5?0:Sandbox.Family;
   G.Quality=Tier>=3?2:1;G.Power=(I==5?7:2)*(Tier+1);
  }
- // Trial sets demonstrate the style-specific effect alongside Bloodrush.
- constexpr int Rune[]={1,2,3,4,5,2,4};
- Sheet.Kit[0].Sigil=Sheet.Kit[1].Sigil=Rune[Style];
- Sheet.Kit[2].Sigil=Sheet.Kit[3].Sigil=6;
  Sheet.Training[Style]=70*FMath::Square(Tier*3+1);
  if(Style==1||Style==5)Sheet.ShieldTraining=Sheet.Training[Style];
  Sheet.Items.Reset();for(int J=0;J<7;J++)if(J!=Style){Gear G=Sheet.Kit[5];G.Style=J;Sheet.Items.Add(G);}
@@ -56,7 +52,7 @@ void FRoadGame::Restore(){
  Passage=0;
  OwnPing=FriendPing=FEnemyMark();PingReady=0;
  XPRows.Reset();SupplyRows.Reset();
- TravelAim={};GuidedBranch=false;
+ SwordCast=SwordEcho=-1;SwordFlash=0;PoleVault={};TravelAim={};GuidedBranch=false;
  BranchArt=-1;BranchReset();
  StopFall(Units[0]);
  CancelTrade();for(auto& Site0:Stations)Site0.Ready=0;
@@ -75,16 +71,19 @@ void FRoadGame::Restore(){
   if(U.Wild()){WildSleep(U);continue;}
   U.Body->SetActorEnableCollision(true);U.Body->SetActorHiddenInGame(false);
   U.Body->GetCharacterMovement()->StopMovementImmediately();
-  U.Body->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+  if(U.Dummy>=0)U.Body->GetCharacterMovement()->DisableMovement();
+  else U.Body->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
   U.Body->SetActorLocation(U.Home+Up*(U.Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+3),false,nullptr,ETeleportType::TeleportPhysics);
   U.Body->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
   U.Back=U.Move=U.Landing=U.AirBlend=U.TurnBank=U.AimBlend=0;
   U.Block=0;U.Floor=true;U.Variant=0;U.Body->CustomTimeDilation=1;
   if(U.Type==0)U.Yaw=Yaw;
   U.Skill=-1;U.Aim=U.Push=V::ZeroVector;U.LastSwing=-10;U.HuntRun={};U.Chase={};
-  U.Stun=U.Slow=U.Flash=U.Exposed=U.SunBurn=U.Poison=U.Ward=U.Barrier=U.Charge=0;U.Venom=0;U.Spent=false;
+  U.IceRoot=U.Stun=U.Slow=U.Flash=U.Exposed=U.SunBurn=U.Poison=U.Ward=U.Barrier=U.Charge=0;U.Venom=0;U.Spent=false;
   U.HP=U.Max;U.Aggro=false;U.CD=0;U.Start(Idle,1);U.Posed=false;U.React=0;
+  if(U.Dummy>=0)ResetPost(U);
  }
+ PracticeMeter={};
  for(auto& L:Loot)L.Orb->DestroyComponent();
  FocusDrop=-1;TakeHeld=0;SaltSpent=false;
  Loot.Reset();Sparks.Reset();Shots.Reset();Storms.Reset();Edge.Reset();Stamina=Sheet.Stamina();Mana=100;Sheet.Flasks=3;Sheet.ManaPots=2;
@@ -118,6 +117,9 @@ void FRoadGame::Use(){
   TakeHeld=Held.Contains(EKeys::E)?.42f:0.f;
   return;
  }
+ const int Post=NearbyPost();
+ if(Post>=0){Trainer=Post;SetPage(Training);return;}
+ if(!CampActive()&&FrostUse())return;
  if(!CampActive()&&(Story::Use(*this)||DragonUse()))return;
  for(int I=0;I<Chests.Num();I++){
   auto& H=Chests[I];
@@ -155,17 +157,29 @@ void FRoadGame::Burst(V At,FLinearColor Tint,int Count,float Force){
 void FRoadGame::Hit(int I,float Damage,V Direction,float Force){
  if(CampActive()){if(I==1)CampStrike(false);return;}
  auto& E=Units[I];if(E.Dead())return;
- bool Crit=FMath::FRand()<.07+(!TickDamage&&Aura==3?.12:0.)+Sheet.Mod(1)+Sheet.Attributes[2]*.003;
+ const bool DummyHit=E.Dummy>=0;
+ const bool FixedRoll=DummyHit&&Drill[E.Dummy].Fixed;
+ bool Crit=!FixedRoll&&FMath::FRand()<.07+Sheet.Mod(1)+Sheet.Attributes[2]*.003;
  auto& P=Units[0];
- if(!TickDamage)Damage*=GuildForce();
+ if(!TickDamage){
+  RevealDagger();Damage*=GuildForce();
+  if(Sheet.FrostBlade()&&SwordCast<0){
+   E.Slow=FMath::Max(1.35f,E.Slow);
+   Burst(E.Feet()+Up*92,Ink("94ecff"),10,200);
+  }
+ }
  if(!TickDamage&&Aura==0&&E.HP<.5f*E.Max)Damage*=1.25f;
  if(E.Exposed>0)Damage*=1.25f;
  if(!TickDamage&&P.Mode==Strike&&Sheet.Style()==0&&!Sheet.MonkStaff()&&P.Skill==6&&(E.Slow>0||E.HP<.4f*E.Max))Crit=true;
  if(!TickDamage&&P.Mode==Strike&&Sheet.Style()==5&&P.Skill==7&&E.Exposed>0)Crit=true;
- if(!TickDamage&&P.Mode==Lunge&&Sheet.Style()==3&&P.Skill==6&&(Dir(E.Yaw)|Dir(P.Yaw))>.33)Crit=true;
  ModifyHit(I,Damage,Crit);
  if(!TickDamage&&BranchCrit)Crit=true;
- int Amount=FMath::Max(1,FMath::RoundToInt(Damage*(Crit?1.65:1.)*FMath::FRandRange(.93f,1.07f)));
+ if(DummyHit)Damage*=1.f-.01f*Drill[E.Dummy].Guard;
+ int Amount=FMath::Max(1,FMath::RoundToInt(Damage*(Crit?1.65:1.)*(FixedRoll?1.f:FMath::FRandRange(.93f,1.07f))));
+ if(DummyHit){
+  Amount=FMath::Min(Amount,FMath::RoundToInt(E.HP));
+  PracticeMeter.Add(Amount,Crit,Amount>=E.HP);
+ }
  if(Aura==6&&!TickDamage)P.HP=FMath::Min(P.Max,P.HP+FMath::Min(E.HP,float(Amount))*.05f);
  if(I==Locked&&!TickDamage&&E.HP>E.Max*.5f&&Amount>=E.HP&&SeekingBeast(E)){
   Amount=FMath::Max(1,FMath::FloorToInt(E.HP)-1);
@@ -195,7 +209,7 @@ void FRoadGame::Hit(int I,float Damage,V Direction,float Force){
  }
  if(!TickDamage)for(auto& Ally:Units)
   if(Ally.Group==E.Group&&!Ally.Dead()&&V::DistSquared(Ally.Feet(),E.Feet())<1080.*1080)Ally.Aggro=true;
- E.Push+=Flat(Direction).GetSafeNormal()*Force*(E.Boss()?.12:1.);
+ if(!DummyHit)E.Push+=Flat(Direction).GetSafeNormal()*Force*(E.Boss()?.12:1.);
  V At=E.Feet()+Up*(E.Wild()?E.AimHeight():E.Wolf()?70:110*E.Size());
  auto Color=Ink(Crit?"ffd360":TickDamage?"aeffd3":"fff3da");
  Burst(At,Color,11,230);Sparks.Add({At+Up*64,Up*102,Color,.75f,Crit?27.f:20.f,FString::FromInt(Amount)});
@@ -207,6 +221,11 @@ void FRoadGame::Hit(int I,float Damage,V Direction,float Force){
  TestHits++;
  Units[0].HP=FMath::Min(Units[0].Max,Units[0].HP+float(Amount)*Sheet.Mod(4));
  Sound(E.Wolf()?TEXT("impact"):TEXT("bone"),TickDamage?.2f:.45f);
+ // Dummies use the same damage and hit reactions, but never die or pay out.
+ if(DummyHit){
+  if(E.HP<=0){ResetPost(E);Burst(At,Ink("e5bb6f"),22,300);}
+  return;
+ }
  if(E.HP<=0){
   E.HuntRun={};E.Chase={};E.Start(Fall,.68);E.Body->SetActorEnableCollision(false);E.Body->GetCharacterMovement()->DisableMovement();
   if(E.Wild()){WildReward(I);return;}
@@ -231,7 +250,7 @@ void FRoadGame::Hit(int I,float Damage,V Direction,float Force){
   }
   constexpr int Mobility[]={0,0,7,2,7,4,6};
   if(Sheet.Style()==2){Blink.Refund();AdvanceBlink(0);}
-  else for(int Slot=0;Slot<10;Slot++)if(Sheet.Action(Slot)==Mobility[Sheet.Style()])Cool[Slot]=0;
+  else for(int Slot=0;Slot<10;Slot++)if(Sheet.SwordIndex(Slot)<0&&Sheet.Action(Slot)==Mobility[Sheet.Style()])Cool[Slot]=0;
   OnKill(I);
   if(!TickDamage)LegendaryKill(I);
   Gain(E.Boss()?540+E.Level*112:36+E.Level*11+E.Level*E.Level/5);
@@ -245,6 +264,7 @@ void FRoadGame::Hurt(float Damage,V From,int Index){
  auto& P=Units[0];
  if((Trial&&Sandbox.Immortal)||Flying||P.Dead()||(P.Mode==Roll&&P.Clock<.34)||P.Stun>0)return;
  if(MonkGuard(Index))return;
+ RevealDagger(true);
  V To=Flat(From-P.Feet()).GetSafeNormal();
  CancelTrade();
  if(Guard&&(Dir(P.Yaw)|To)>.02){
@@ -282,6 +302,7 @@ void FRoadGame::Area(V Center,float Radius,float Damage,int Kind){
  Burst(Center+Up*33,RoadHue(Kind),24,510);Sound(Kind==1?TEXT("ice"):TEXT("crack"));
 }
 void FRoadGame::GameTick(float D){
+ SwordFlash=FMath::Max(0.f,SwordFlash-D);
  BoltLock=FMath::Max(0.f,BoltLock-D);
  QuakeAge=FMath::Min(10.f,QuakeAge+D);
  Unit& P=Units[0];auto* Body=P.Body;auto* M=Body->GetCharacterMovement();
@@ -289,6 +310,7 @@ void FRoadGame::GameTick(float D){
   TravelAim={};Next=-1;Buffer=0;
  }
  V At=P.Feet();P.Clock+=D;P.Stun-=D;P.React=FMath::Max(0.f,P.React-D*4);
+ if(PoleVault.Waiting||PoleVault.Returning)VaultTick(D);
  P.Ward-=D;if(P.Ward<=0)P.Barrier=0;
  ArmorTick(D);LegendaryWeaponTick(D);
  if(Trial){
@@ -336,8 +358,9 @@ void FRoadGame::GameTick(float D){
   if(H.Open<.01&&V::Dist(H.At,At)<310)Hint=TEXT("E    Open strongbox");
  }
  if(CampActive())Hint.Empty();else{
-  FieldTick(D);GuildTick(D);QuestHint();TalkHint();LastMasterHint();DragonOffer();Story::Tick(*this,D);
+  FieldTick(D);GuildTick(D);QuestHint();TalkHint();LastMasterHint();DragonOffer();Story::Tick(*this,D);FrostHint();
   HoldPickup(D);
+  if(NearbyPost()>=0)Hint=KeyText(10)+TEXT("    Training dummy    /    Settings");
   if(!Flying&&!AtSea&&PickupIndex()>=0)Hint.Empty(); // the selected card owns the prompt
  }
  auto Press=[&](FKey Key)->int{return Held.Contains(Key)?1:0;};
@@ -401,7 +424,7 @@ void FRoadGame::GameTick(float D){
  }
  Guard=Press(EKeys::RightMouseButton)&&!Sheet.Mage()&&St!=4&&P.Mode==Idle;
  if(!Spinning)Mana=FMath::Min(100.f,Mana+D*(Aura>=0?5:9));
- if(RollQueue>0&&Grace>0&&Stamina>=20&&(P.Mode==Idle||P.Mode==Draw||(P.Mode!=Roll&&(P.Alpha()>.36f||(Spinning&&SpinTime>.18f))))){
+ if(RollQueue>0&&Grace>0&&Stamina>=20&&(P.Mode==Idle||P.Mode==Draw||(P.Mode!=Roll&&!(Sheet.MonkStaff()&&P.Mode==Lunge&&P.Skill==0&&!ClassicMonk()&&P.Alpha()<.75f)&&(P.Alpha()>.36f||(Spinning&&SpinTime>.18f))))){
   if(Wish.IsZero())Wish=-Dir(P.Yaw);
   P.Yaw=Wish.Rotation().Yaw;P.Start(Roll,.56);ArmorRoll();Stamina-=20;Guard=false;Sound(TEXT("roll"),.4);
   RollQueue=Buffer=0;Prime=-1;P.Skill=-1;TravelAim={};
@@ -443,7 +466,7 @@ void FRoadGame::GameTick(float D){
  P.Back=FMath::FInterpTo(P.Back,FreeRun?1.f:0.f,D,FreeRun?1.8f:9.f);
  float Speed=Press(EKeys::Z)?195:(Sprint?785+330*P.Back:505);
  if(Guard||P.Mode==Draw||Prime>=0)Speed=221;
- const bool Ignore=P.Mode==Roll||(Sheet.MonkStaff()&&P.Mode==Lunge&&P.Skill==0&&P.Clock<.47f);
+ const bool Ignore=P.Mode==Roll||(Sheet.MonkStaff()&&P.Mode==Lunge&&P.Skill==0&&(ClassicMonk()?P.Clock<.47f:!PoleVault.Waiting&&!PoleVault.Returning&&P.Alpha()>=.34f&&P.Alpha()<.75f));
  auto* Capsule=Body->GetCapsuleComponent();
  auto Response=Ignore?ECR_Ignore:ECR_Block;
  if(Capsule->GetCollisionResponseToChannel(ECC_Pawn)!=Response)Capsule->SetCollisionResponseToChannel(ECC_Pawn,Response);
@@ -537,6 +560,18 @@ void FRoadGame::EnemyTick(int I,float D){
   }
   if(E.Poison<=0)E.Venom=0;
  }
+ if(E.IceRoot>0){
+  E.IceRoot=FMath::Max(0.f,E.IceRoot-D);
+  if(!E.Boss()&&E.Dummy<0&&E.Mode!=Strike){
+   M->StopMovementImmediately();E.Push=V::ZeroVector;E.Move=0;return;
+  }
+ }
+ if(E.Dummy>=0){
+  E.Push=V::ZeroVector;
+  if(E.Mode!=Idle)E.Start(Idle,1);
+  if(PracticeMeter.Idle>=4.f)E.Aggro=false;
+  return;
+ }
  if(E.Push.SizeSquared()>6){Body->AddActorWorldOffset(E.Push*D,true);E.Push*=FMath::Exp(-D*11);}
  if(E.Mode==Reel){
   if(E.Chase.Stage){E.Chase={};E.Chase.Cooldown=3.4f;M->StopMovementImmediately();}
@@ -547,7 +582,8 @@ void FRoadGame::EnemyTick(int I,float D){
  if((Trial&&(Sandbox.Freeze||(Sandbox.Passive&&E.Group>=9000)))||Flying||P.Dead()){E.HuntRun={};E.Chase={};E.Aggro=false;E.Body->GetCharacterMovement()->StopMovementImmediately();E.Start(Idle,1);return;}
  if(Gap>4300&&!E.Aggro&&(CopperFirst<0||E.SiteId<CopperFirst||Gap>6400))return;
  bool Caster=E.Role==2,Guarded=E.Role==1;
- if(!E.Aggro&&Gap<(E.Boss()?1230:(E.Wolf()?1020:886))&&Visible(Pos+Up*81,P.Feet()+Up*76)){
+ if(!E.Aggro&&Gap<AlertReach(E,E.Boss()?1230.f:E.Wolf()?1020.f:886.f)&&Visible(Pos+Up*81,P.Feet()+Up*76)){
+  RevealDagger(true);
   for(auto& Ally:Units)if(Ally.Group==E.Group&&!Ally.Dead())Ally.Aggro=true;
  }
  if(!CampActive()&&E.Flintjaw()&&FlintChase(I,D))return;

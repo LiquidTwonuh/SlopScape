@@ -63,7 +63,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("SwingProof"))){
  const bool Capture=FParse::Param(FCommandLine::Get(),TEXT("SwingShots"));
  const float Rate=Fast?2.10f:1.012f;
  // Seconds per source second, sampled independently at both test ranks.
- const float RefWeight=FParse::Param(FCommandLine::Get(),TEXT("ClassicTempo"))?1.f:Spec.Style==3?1.08f:Spec.Style==0?1.06f:1.f;
+ const float RefWeight=FParse::Param(FCommandLine::Get(),TEXT("ClassicTempo"))?1.f:Spec.Style==3?1.23f:Spec.Style==0?1.06f:1.f;
  const float RefTimeScale=RefWeight*(Spec.Style==3?(Fast?.6168461f:1.1265254f):(Fast?.5789695f:1.0573527f));
  auto Check=[&](bool OK,const TCHAR* Why){
   if(!OK){
@@ -81,7 +81,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("SwingProof"))){
   if(auto* Hud=PC->GetHUD())Hud->bShowHUD=false;
   // Isolate direct hits from poison, echoes and extra damage ticks.
   Sheet.Nodes[Spec.Style]=0;
-  for(auto& Item:Sheet.Kit){Item.Sigil=0;Item.Affix=Fast?3:0;Item.Quality=Fast?4:0;}
+  for(auto& Item:Sheet.Kit){Item.Affix=Fast?3:0;Item.Quality=Fast?4:0;}
   Run.Health=Units[1].HP=Units[1].Max=100000;
   TestHits=0;
  }

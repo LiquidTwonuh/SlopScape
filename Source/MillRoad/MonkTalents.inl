@@ -16,7 +16,7 @@ if(Sheet.MonkKnown()){
   Btn(1,TEXT("Close    Esc"),L+914,T+44,167,44,false,16);
   Line(L+48,T+119,L+1096,T+119,Rule);Gem(M,T+119,5,Gold,1.6f);
   for(int I=0;I<10;++I){
-   const StaffArt& Move=MonkArts[I];
+   const StaffArt& Move=StaffMove(I);
    const float A=L+50+535*(I/5),B=T+136+I%5*79;
    Box(A,B,60,60,Rule);Tile(7,I,A+1,B+1,58);
    Box(A-7,B+39,26,24,Deep);Label(KeyText(I),A+6,B+51,15,Gold,1,true,24);

@@ -6,6 +6,7 @@
 #include "Engine/Texture2D.h"
 #include "Road.h"
 #include "Sound/SoundWaveProcedural.h"
+#include "ProceduralMeshComponent.h"
 #include "UnrealClient.h"
 #include "Misc/Crc.h"
 #include "Misc/App.h"
@@ -225,6 +226,7 @@ void FRoadGame::Init(AMillMode* Owner){
  {1,0,6,15,102,-16},{2,0,7,16,104,-6},{2,1,8,16,101,4},{2,2,8,17,106,10},{2,1,9,17,103,15}};
  for(auto& A:Camps)Spawn(A[0],A[1],A[2],A[3],A[4],A[5]);
  NameWardens();
+ SpawnTraining();
  SpawnStoryLeads();
  DressSpeakers();
  SpawnLastMaster();
@@ -265,18 +267,21 @@ void FRoadGame::Init(AMillMode* Owner){
  ROAD_LOG(Display,TEXT("ROAD audio samples %d"),Samples.Num());
  ROAD_LOG(Display,TEXT("ROAD ready actors %d parts %d ground %.1f"),Units.Num(),Host->Parts.Num(),Units[0].Home.Z);
 }
-static constexpr int HeroArchiveVersion=12;
+static constexpr int HeroArchiveVersion=13;
 static bool SerializeHero(FArchive& R,Hero& H,int Version=HeroArchiveVersion){
   R<<Version;if(Version<1||Version>HeroArchiveVersion)return false;
   R<<H.Level<<H.XP<<H.Points<<H.StatPoints<<H.Kills<<H.Coins<<H.Marks<<H.Flasks<<H.ManaPots;
   R.Serialize(H.Training,sizeof(H.Training));R.Serialize(H.Perks,sizeof(H.Perks));R.Serialize(H.Attributes,sizeof(H.Attributes));
   int Count=H.Items.Num();R<<Count;if(Count<0||Count>(Version>=10?Hero::PackSize:50))return false;
   if(R.IsLoading())H.Items.SetNum(Count);
-  // v1 and v2 stored seven fixed-width integers per item, before sigils.
   auto Item=[&](Gear& G){
    R<<G.Slot<<G.Tier<<G.Style<<G.Level<<G.Quality<<G.Power<<G.Affix;
-   if(Version>=3)R<<G.Sigil;
-   else if(R.IsLoading())G.Sigil=0;
+   // Versions 3 onward reserve a word for the retired gear sigil. Consume
+   // old values without restoring an effect, and write zero on the next save.
+   if(Version>=3){
+    int32 Retired=0;R<<Retired;
+    if(Retired<0||Retired>6)R.SetError();
+   }
    // Armor style was random data before v9. Every existing piece was plate.
    // The wardrobe override is still a separate per-character preference.
    if(Version>=9)R<<G.Family;
@@ -297,7 +302,7 @@ static bool SerializeHero(FArchive& R,Hero& H,int Version=HeroArchiveVersion){
   for(auto& G:H.Items)Item(G);
   for(int I=-6;I<Count;I++){
    const Gear& G=I<0?H.Kit[I+6]:H.Items[I];
-   if(G.Sigil<0||G.Sigil>6||G.Affix<0||G.Affix>4||(I<0&&G.Slot!=I+6))return false;
+   if(G.Affix<0||G.Affix>4||(I<0&&G.Slot!=I+6))return false;
    if(G.Slot<0||G.Slot>5||G.Tier<0||G.Tier>6||G.Quality<0||G.Quality>3||G.Style<0||G.Style>6)return false;
    if(G.Quality==3){
     if(!G.Legend()||(R.IsLoading()&&G.Relic==LegendId::None))return false;
@@ -356,9 +361,28 @@ static bool SerializeHero(FArchive& R,Hero& H,int Version=HeroArchiveVersion){
    if(!(H.Marks&Hero::StaffGiven)&&(H.MonkStaff()||H.Items.ContainsByPredicate(
       [](const Gear& G){return G.Relic==LegendId::SloppyToppy;})))H.Marks|=Hero::StaffGiven;
   }
+  if(Version>=13){
+   R<<H.FrostJob<<H.SwordDisabled[0]<<H.SwordDisabled[1];
+   if(H.FrostJob<0||H.FrostJob>5||H.SwordDisabled[0]>7||H.SwordDisabled[1]>7)return false;
+  }else if(R.IsLoading()){
+   H.FrostJob=0;H.SwordDisabled[0]=H.SwordDisabled[1]=0;
+  }
   for(int I=0;I<Hero::MaterialTypes;++I)if(H.Stock(I)<0||H.Stock(I)>1000000)return false;
   return !R.IsError()&&H.Level>=1&&H.Level<=99;
  }
+bool FRoadGame::CheckSwordSave(){
+ Hero Source=Sheet,Loaded;
+ FBufferArchive Bytes;
+ if(!SerializeHero(Bytes,Source))return false;
+ FMemoryReader Reader(Bytes);
+ return SerializeHero(Reader,Loaded)&&Reader.Tell()==Bytes.Num()&&
+  Loaded.FrostJob==Sheet.FrostJob&&Loaded.AshBlade()==Sheet.AshBlade()&&
+  Loaded.FrostBlade()==Sheet.FrostBlade()&&Loaded.Kit[5].Relic==Sheet.Kit[5].Relic&&
+  Loaded.SwordDisabled[0]==Sheet.SwordDisabled[0]&&Loaded.SwordDisabled[1]==Sheet.SwordDisabled[1]&&
+  Loaded.Items.Num()==Sheet.Items.Num()&&Loaded.OwnsSword(true)==Sheet.OwnsSword(true)&&
+  Loaded.OwnsSword(false)==Sheet.OwnsSword(false)&&
+  FMemory::Memcmp(Loaded.Order,Sheet.Order,sizeof Sheet.Order)==0;
+}
 bool FRoadGame::CheckMonkSave(){
  auto RoundTrip=[](Hero& Source,int Version,int ExpectedMarks){
   FBufferArchive Bytes;
@@ -469,10 +493,11 @@ void FRoadGame::Save(bool Read){
   for(int Legacy=1;Legacy<=HeroArchiveVersion;Legacy++){
    FBufferArchive Old;Hero Past=Sheet;
    Past.MonkTraining=Hero::PracticeAt(18)+3;
+   Past.FrostJob=3;Past.SwordDisabled[0]=2;Past.SwordDisabled[1]=5;
    Past.Kit[1].Smithed=true;Past.Kit[1].Quality=1;Past.Kit[1].Relic=LegendId::None;
    Past.Kit[1].Power=Gear::SmithPower(Past.Kit[1].Tier,1)+2;
    Past.Kit[3].Smithed=false;Past.Kit[3].Power=37;Past.Kit[3].Family=1;Past.HearthCD=76.5f;
-   Past.Kit[3].Quality=3;Past.Kit[3].Affix=4;Past.Kit[3].Sigil=2;Past.Kit[3].AssignLegend();
+   Past.Kit[3].Quality=3;Past.Kit[3].Affix=4;Past.Kit[3].AssignLegend();
    if(Legacy<10&&Past.Items.Num()>50)Past.Items.SetNum(50);
    if(Past.Items.IsEmpty())Past.Items.AddDefaulted();
    Past.Items[0].Smithed=false;Past.Items[0].Slot=0;Past.Items[0].Family=2;Past.Items[0].Quality=3;Past.Items[0].AssignLegend();
@@ -483,7 +508,8 @@ void FRoadGame::Save(bool Read){
       (Legacy>=11&&Loaded.Kit[1].CanImprove(99))||
       Loaded.Items[0].Relic!=LegendId::Vigil||!Loaded.Wears(LegendId::Hours)||Loaded.Kit[3].Affix!=4||
       Loaded.HearthCD!=(Legacy>=10?76.5f:0.f)||Loaded.MonkTraining!=(Legacy>=12?Past.MonkTraining:0)||
-      Loaded.Coins!=Past.Coins||Loaded.Kit[3].Power!=37||Loaded.Kit[3].Sigil!=(Legacy<3?0:Past.Kit[3].Sigil)||
+      Loaded.FrostJob!=(Legacy>=13?3:0)||Loaded.SwordDisabled[0]!=(Legacy>=13?2:0)||Loaded.SwordDisabled[1]!=(Legacy>=13?5:0)||
+      Loaded.Coins!=Past.Coins||Loaded.Kit[3].Power!=37||
       Loaded.Action(9)!=(Legacy==1?9:Past.Action(9))||Loaded.Items.Num()!=Past.Items.Num()||
       Loaded.Kit[3].Family!=(Legacy>=9?1:0)||Loaded.Items[0].Family!=(Legacy>=9?2:0)){
     ROAD_LOG(Error,TEXT("ROAD compatibility failed for %d"),Legacy);
@@ -579,6 +605,7 @@ void FRoadGame::Update(float Dt){
  if(TitleVisible()){TitleCamera(Dt);return;}
  if(Menu==Bag){FittingTime+=Dt;CaptureGear();DirtyPortrait=false;}
  if((Menu!=Play&&!CampActive())||Done)return;
+ PracticeMeter.Advance(Dt);
  Time+=Dt;ToastTime-=Dt;Shake=FMath::Max(0.f,Shake-55*Dt);
  TickPing();
  if(Host->Wheel)Host->Wheel->AddLocalRotation(FRotator(0,0,Dt*24));
@@ -597,7 +624,7 @@ void FRoadGame::Update(float Dt){
  const bool OutsideCamp=!CampActive();
  WildTick(Dt,OutsideCamp);
  SwimSchools(Dt,OutsideCamp);
- RuneTick(Dt);GameTick(Dt);
+ ChainTick(Dt);GameTick(Dt);
  if(CampActive())CampFrame(Dt);
  if(AtSea&&Sheet.Skiff>0&&!Passage)Corsairs(Dt);
  else if(RaidSite>=0||!Salvos.IsEmpty()||HullHealth>0)CastOff();
@@ -647,7 +674,7 @@ void FRoadGame::Update(float Dt){
  for(int I=Edge.Num()-1;I>=0;I--){Edge[I].Life-=EdgeDt;if(Edge[I].Life<=0)Edge.RemoveAt(I);}
  if(Player.Weapon&&Sheet.Style()!=2&&(Player.Mode==Strike||Player.Mode==Lunge)&&Player.Clock>Player.Impact-.135f&&Player.Clock<Player.Impact+.136f){
   auto* Blade=(Sheet.Style()==3&&Player.Off&&Player.Variant%2==1)?Player.Off:Player.Weapon;
-  auto X=Blade->GetComponentTransform();
+  auto X=Sheet.FrostBlade()&&Player.FrostMesh?Player.FrostMesh->GetComponentTransform():Blade->GetComponentTransform();
   float Lengths[]={144,101,106,60,80,76,102};
   // Keep separate contacts separate, particularly alternating knives.
   const int Style=Sheet.Style();

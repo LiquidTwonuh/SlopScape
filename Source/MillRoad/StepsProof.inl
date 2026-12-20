@@ -7,10 +7,15 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
  static float PriorStep=0.f;
  const float AppliedStep=PriorStep;PriorStep=LastDt;
  if(Frame<5)return;
- constexpr int Swings=6,BeatFrames=46,ArtFrames=80,ArtStart=5+Swings*BeatFrames;
- const bool Basic=Frame<ArtStart;
- const int Index=Basic?(Frame-5)/BeatFrames:(Frame-ArtStart)/ArtFrames;
- const int Span=Basic?BeatFrames:ArtFrames,T=(Frame-(Basic?5:ArtStart))%Span;
+ // Keep the finisher inside the combo window and preserve the timed burn
+ // check for Twin Suns. Only Vault needs a longer slot among the arts.
+ constexpr int Swings=6,ArtFrames=80,LaunchAt=3,CommitAt=LaunchAt+44;
+ const int BeatFrames=ClassicMonk()?46:60,VaultFrames=ClassicMonk()?ArtFrames:120;
+ const int ArtStart=5+Swings*BeatFrames,AfterVault=ArtStart+VaultFrames;
+ const bool Basic=Frame<ArtStart,VaultSlot=!Basic&&Frame<AfterVault;
+ const int Index=Basic?(Frame-5)/BeatFrames:VaultSlot?0:1+(Frame-AfterVault)/ArtFrames;
+ const int Span=Basic?BeatFrames:VaultSlot?VaultFrames:ArtFrames;
+ const int T=Basic?(Frame-5)%BeatFrames:VaultSlot?Frame-ArtStart:(Frame-AfterVault)%ArtFrames;
  const bool Empty=!Basic&&Index==10;
  const int Skill=Basic?-1:Empty?2:Index;
  const bool Capture=FParse::Param(FCommandLine::Get(),TEXT("StepShots"));
@@ -23,7 +28,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
  };
  if(Frame==5){
   LoadKeys(true);TrialBuild(0,0);Sandbox.Freeze=true;Sandbox.Immortal=false;Sandbox.PreviewSkills=false;
-  for(auto& Piece:Sheet.Kit){Piece.Affix=0;Piece.Sigil=0;}
+  for(auto& Piece:Sheet.Kit)Piece.Affix=0;
   Sheet.Nodes[0]=0;Sheet.MonkTraining=0;
   Sheet.Kit[5].Quality=3;Sheet.Kit[5].Relic=LegendId::SloppyToppy;Sheet.Marks|=Hero::StaffGiven;
   for(int I=0;I<3;++I)Check(Sheet.TrainMonk(I),TEXT("training"));
@@ -66,26 +71,39 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
   Foe.Start(Idle,1);Foe.Yaw=-45;Foe.Max=Foe.HP=50000;Foe.Poison=Foe.SunBurn=0;Foe.Venom=0;
   PlayerUnit.HP=.5f*PlayerUnit.Max;
  }
- if(T==3){
+ if(T==LaunchAt){
   CostStart=Mana;StepStart=PlayerUnit.Feet();
   const float Haste=FMath::Clamp(Sheet.Mod(3)+Sheet.WeaponTempo()+(Frenzy>0?.35f:0.f),0.f,1.1f);
-  BaseTempo=1.f+Haste/(1.f+.27f*Haste);
+  BaseTempo=StaffTempo(Haste);
  }
- Tap(Basic?EKeys::LeftMouseButton:BarKeys[Skill],Frame-T+3);
+ Tap(Basic?EKeys::LeftMouseButton:BarKeys[Skill],Frame-T+LaunchAt);
+ if(VaultSlot&&!ClassicMonk()){
+  static float BeforeCommitMana=0,BeforeCommitCooldown=0;
+  if(T>LaunchAt&&T<=CommitAt){
+   Check(VaultAiming()&&!PlayerUnit.Hit&&TestHits==0,TEXT("no damage until second Vault press"));
+   Check(V::Dist2D(StepStart,PlayerUnit.Feet())<2,TEXT("no travel while aiming Vault"));
+   if(T>=CommitAt-15)Check(FMath::IsNearlyEqual(PlayerUnit.Alpha(),.32f,.002f),TEXT("Vault holds at apex"));
+  }
+  if(T==CommitAt){BeforeCommitMana=Mana;BeforeCommitCooldown=Cool[0];}
+  Tap(BarKeys[0],Frame-T+CommitAt);
+  if(T==CommitAt+1){
+   Check(!VaultAiming()&&PlayerUnit.Skill==0,TEXT("second Vault press commits"));
+   Check(Mana>=BeforeCommitMana&&Cool[0]<=BeforeCommitCooldown,TEXT("Vault spends mana and starts cooldown only once"));
+  }
+ }
  const bool Attacking=PlayerUnit.Mode==Strike||PlayerUnit.Mode==Lunge||PlayerUnit.Mode==Channel;
  if(T==4){
   Check(Attacking&&PlayerUnit.Skill==Skill&&PlayerUnit.Clock<.018f,TEXT("single cast starts from assigned input"));
   if(Basic){
-   constexpr float Seconds[]={.39f,.41f,.46f,.39f,.54f};
    constexpr float ContactAt[]={.4f,.41f,.49f,.39f,.58f};
    Check(PlayerUnit.Variant==Index%5,TEXT("five distinct beats then loop"));
-   Check(FMath::Abs(PlayerUnit.Duration*BaseTempo-Seconds[Index%5])<.001f,TEXT("staff recovery at equipped haste"));
+   Check(FMath::Abs(PlayerUnit.Duration*BaseTempo-StaffSeconds(Index%5))<.001f,TEXT("staff recovery at equipped haste"));
    Check(FMath::Abs(PlayerUnit.Impact-PlayerUnit.Duration*ContactAt[Index%5])<.001f,TEXT("basic contact phase"));
   }else{
-   const auto& Art=MonkArts[Skill];
+   const auto& Art=StaffMove(Skill);
    Check(Sheet.Action(Skill)==Skill&&Cool[Skill]>0&&!TravelAim.Raw.IsValid(),TEXT("independent staff skill and cooldown"));
    Check(FMath::Abs(PlayerUnit.Duration-Art.Duration)<.001f&&FMath::Abs(PlayerUnit.Impact-Art.Duration*Art.Contact)<.001f,TEXT("authored art timing"));
-   Check(FMath::Abs(CostStart-Mana-Art.Cost)<.3f,TEXT("one mana charge per press"));
+   Check(FMath::Abs(CostStart-Mana-Art.Cost)<.3f,TEXT("one mana charge per art"));
   }
  }
  if(T==9&&Skill==2&&!Empty){
@@ -128,7 +146,10 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
   // half-second damage tick should have arrived after both direct hits.
   if(Skill==9)Check(TestHits==3&&Foe.SunBurn>0&&Foe.SunBurn<=1.5f,TEXT("two direct hits plus one burn tick"));
   else Check(TestHits==Expected,TEXT("no late extra strikes"));
-  if(Skill==0)Check(((PlayerUnit.Feet()-Foe.Feet())|Axis)>60,TEXT("vault clears target"));
+  if(Skill==0){
+   const double Beyond=(PlayerUnit.Feet()-Foe.Feet())|Axis;
+   Check(Beyond>60&&(ClassicMonk()||FMath::Abs(Beyond-120.)<20.),TEXT("locked Vault lands beyond target"));
+  }
   if(!ClassicMonk()&&((!Basic&&(Skill==3||Skill==4||Skill==7||Skill==8||Skill==9))||(Basic&&Index==4))){
    const double Advance=(PlayerUnit.Feet()-StepStart)|Axis;
    const double Clearance=(Foe.Feet()-PlayerUnit.Feet())|Axis;
@@ -167,7 +188,6 @@ if(FParse::Param(FCommandLine::Get(),TEXT("StepsProof"))){
  };
  auto ResetTest=[&](int Style){
   TrialBuild(6,Style);Sandbox.Freeze=Sandbox.Immortal=true;
-  for(auto& Item:Sheet.Kit)Item.Sigil=0;
   Move(0,1,135);ToastTime=0;TestHits=0;
  };
  if(Frame==5){
@@ -244,12 +264,15 @@ if(FParse::Param(FCommandLine::Get(),TEXT("StepsProof"))){
   Check(Cool[1]>0&&Blink.Count==0,TEXT("cannot refill by swapping"));
   AdvanceBlink(Blink.Remaining+.15f);
   Check(Blink.Count==1&&Cool[1]==0&&FMath::IsNearlyEqual(Blink.Remaining,Blink.Interval-.15f,.001f),TEXT("one recharge with overshoot"));
-  Move(0,1,135);EchoKey=7;EchoLeft=2;Attack(1);
-  Check(Units[0].Skill==7&&Blink.Count==1&&Mana==MP&&EchoKey<0,TEXT("free echo"));
+  Move(0,1,135);Mana=0;Attack(1);
+  Check(Units[0].Mode==Idle&&Blink.Count==1&&Mana==0,TEXT("no Blink without mana"));
+  Mana=MP;Attack(1);
+  Check(Units[0].Skill==7&&Blink.Count==0&&Mana==MP-Sheet.Cost(7),TEXT("recast spends mana and a charge"));
  }
  if(Frame==160){
   Units[1].HP=1;Hit(1,100,Front,0);
-  Check(Blink.Count==2&&Blink.Remaining>0,TEXT("kill restores one charge"));
+  Check(Blink.Count==1&&Blink.Remaining>0,TEXT("kill restores one charge"));
+  AdvanceBlink(Blink.Remaining);Check(Blink.Count==2&&Blink.Remaining>0,TEXT("second charge"));
   AdvanceBlink(Blink.Remaining);Check(Blink.Count==3&&Blink.Remaining==0,TEXT("full recharge"));
   // Check the opaque back wall of a real cottage. Landing beyond it is illegal.
   Check(!Rooms.IsEmpty(),TEXT("room fixture"));

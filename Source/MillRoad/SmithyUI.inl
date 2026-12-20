@@ -62,7 +62,7 @@
   ItemArt(Sample,A+52,B+25,19,Chosen?Gold:Bronze);
   Label(Styles[J],A+52,B+56,14,Chosen||Over?Gold:Ivory,1,true,98);
  }
- Heading(TEXT("Bonus per piece"),404,Q.Pieces[0].BonusText()+TEXT("    ·    No starting sigil"));
+ Heading(TEXT("Bonus per piece"),404,Q.Pieces[0].BonusText());
  for(int J=0;J<4;++J){
   const float A=RackX+196*J,B=BenchY+420;
   const bool Chosen=J+1==SmithAffix;
@@ -130,13 +130,7 @@
   if(Piece.Affix)StatsLine+=TEXT("   ·   ")+Piece.BonusText();
   Label(StatsLine,A+93,B+72,15,Ivory,0,true,365);
   if(!NewPiece){
-   FString Effect;
-   if(const auto* Named=Piece.Legend())Effect=Named->Short;
-   if(Piece.Sigil){
-    if(!Effect.IsEmpty())Effect+=TEXT("   ·   ");
-    Effect+=FString(RuneNames[Piece.Sigil])+TEXT(" sigil");
-   }
-   if(!Effect.IsEmpty())Label(Effect,A+93,B+92,14,Gold,0,true,365);
+   if(const auto* Named=Piece.Legend())Label(Named->Short,A+93,B+92,14,Gold,0,true,365);
   }
  };
  CompareSlot(Proposal,246,true);

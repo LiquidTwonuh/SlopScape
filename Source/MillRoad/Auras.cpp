@@ -4,15 +4,39 @@
 using namespace Road;
 #include "HammerForge.inl"
 
+float FRoadGame::AlertReach(const Unit& Foe,float Normal)const{
+ if(Aura!=3)return Normal;
+ const V Toward=Units[0].Feet()-Foe.Feet();
+ return (Toward|Dir(Foe.Yaw))<0?SneakReach:StealthReach;
+}
+
+void FRoadGame::RevealDagger(bool Spotted){
+ if(Aura!=3)return;
+ Aura=-1;
+ if(Spotted)Notice(TEXT("Spotted"),TEXT("Stealth ended"),.85f);
+ else ToastTime=0;
+}
+
 void FRoadGame::ToggleAura(){
  if(Aura>=0){
   if(Aura==5)for(auto* ArmMesh:HammerMeshes)if(ArmMesh)ArmMesh->SetVisibility(false);
-  Notice(Auras[Aura].Name,TEXT("Aura dismissed"),.9f);
+  Notice(Auras[Aura].Name,TEXT("Unique dismissed"),.9f);
   Aura=-1;HammerReady.Reset();
   Sound(TEXT("point"),.18f);
   return;
  }
- if(Mana<10){Notice(TEXT("Aura"),TEXT("Requires 10 mana"),1.f);return;}
+ if(Sheet.Style()==3){
+  const auto& P=Units[0];
+  if(P.Dead()||Flying||AtSea||P.Mode!=Idle){
+   Notice(TEXT("Stealth"),TEXT("Return to your feet first."),1.f);return;
+  }
+  // Stealth is an opener, never a free escape from a fight in progress.
+  for(const Unit& Foe:Units)if(Foe.Type&&Foe.Dummy<0&&Foe.Aggro&&!Foe.Dead()&&
+     !Foe.Body->IsHidden()&&V::DistSquared(P.Feet(),Foe.Feet())<2500.*2500.){
+   Notice(TEXT("Stealth"),TEXT("Lose your pursuers first."),1.f);return;
+  }
+ }
+ if(Mana<10){Notice(TEXT("Unique"),TEXT("Requires 10 mana"),1.f);return;}
  Mana-=10;
  Aura=Sheet.Style();AuraAge=AuraPulse=0;
  HammerReady.Reset();
@@ -40,6 +64,10 @@ void FRoadGame::AuraTick(float D){
   Aura=-1;HammerReady.Reset();return;
  }
  AuraAge+=D;
+ if(Aura==3){
+  if(P.Mode==Strike||P.Mode==Channel||P.Mode==Lunge)RevealDagger();
+  return;
+ }
  if(Aura==2){
   AuraPulse-=D;if(AuraPulse>0)return;
   AuraPulse=1;

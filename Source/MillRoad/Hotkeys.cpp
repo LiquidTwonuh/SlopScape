@@ -8,7 +8,7 @@ const ActionSpec Actions[]={
  {TEXT("Slot 1"),EKeys::One},{TEXT("Slot 2"),EKeys::Two},{TEXT("Slot 3"),EKeys::Three},
  {TEXT("Slot 4"),EKeys::Four},{TEXT("Slot 5"),EKeys::Five},{TEXT("Slot 6"),EKeys::Six},
  {TEXT("Slot 7"),EKeys::Seven},{TEXT("Slot 8"),EKeys::Eight},{TEXT("Slot 9"),EKeys::Nine},
- {TEXT("Slot 10"),EKeys::Zero},{TEXT("Interact"),EKeys::E},{TEXT("Toggle aura"),EKeys::V},
+ {TEXT("Slot 10"),EKeys::Zero},{TEXT("Interact"),EKeys::E},{TEXT("Toggle Unique"),EKeys::V},
  {TEXT("Valor"),EKeys::F5},{TEXT("Refuge"),EKeys::F6},{TEXT("Mercy"),EKeys::F7},
  {TEXT("Forward"),EKeys::W},{TEXT("Backward"),EKeys::S},{TEXT("Strafe left"),EKeys::A},{TEXT("Strafe right"),EKeys::D},
  {TEXT("Sprint / Boost"),EKeys::LeftShift},{TEXT("Jump / Rise"),EKeys::SpaceBar},{TEXT("Dodge / Descend"),EKeys::LeftControl},
@@ -72,7 +72,9 @@ FString FRoadGame::BindingName(int Id)const{
  if(Id<10){
   int Family=(Menu==Tree||(Menu==Bindings&&KeyReturn==Tree))&&BrowseStyle>=0&&BrowseStyle<7?BrowseStyle:Sheet.Style();
   const bool StaffSlot=Sheet.MonkStaff()&&(MonkPage||Menu!=Tree)&&!(Menu==Bindings&&KeyReturn==Tree);
-  Name+=FString(TEXT("   /   "))+(StaffSlot?MonkArts[Id].Name:ArtName(Family,StaffSlot?Id:Sheet.Order[Family][Id]));
+  const int OverrideIndex=Family==0?Sheet.SwordIndex(Id):-1;
+  Name+=FString(TEXT("   /   "))+(OverrideIndex>=0?SwordArt(Sheet.FrostBlade(),OverrideIndex).Name:
+   StaffSlot?StaffMove(Id).Name:ArtName(Family,Sheet.Order[Family][Id]));
  }
  return Name;
 }
@@ -351,12 +353,19 @@ void FRoadGame::ActionInput(FKey Raw,int Id){
  }
 
  if(Skill>=0){
+  if(Skill==0&&VaultAiming()){PoleVault.Recast=true;return;}
+  const int RelicArt=Sheet.SwordIndex(Skill);
+  if(RelicArt>=0){
+   const auto& Move=SwordArt(Sheet.FrostBlade(),RelicArt);
+   if(Cool[Skill]>0||Mana<Move.Cost){Notice(Move.Name,TEXT("Wait for recovery or restore mana."),1);return;}
+   Prime=-1;Next=Skill;Buffer=.24f;return;
+  }
   const int Action=Sheet.Action(Skill);
   if(!SkillReady(Sheet.EquippedFamily(),Action)){
    Notice(ArtName(Sheet.Style(),Action),FString::Printf(TEXT("Requires %s rank %d    /    %s to browse"),Families[Sheet.Style()],ArtRank(Sheet.Style(),Action),*KeyText(36)),1.5f);return;
   }
   if(!Sheet.MonkStaff()&&Sheet.Style()==0&&Action==1)CycloneKey=K;
-  if((EchoKey!=Action||EchoLeft<=0)&&(Cool[Skill]>0||Mana<Sheet.Cost(Action))){Notice(TEXT("Skill unavailable"),TEXT("Wait for recovery or restore mana"),1);return;}
+  if(Cool[Skill]>0||Mana<Sheet.Cost(Action)){Notice(TEXT("Skill unavailable"),TEXT("Wait for recovery or restore mana"),1);return;}
   if(P.Mode==Draw)P.Start(Idle,1);
   if(!Wheel(Raw)&&!Sheet.MonkStaff()&&CanGuide(Sheet.Style(),Action)){
    TravelAim.Raw=Raw;TravelAim.Since=Time;

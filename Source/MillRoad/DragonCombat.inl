@@ -66,7 +66,7 @@ void FRoadGame::DragonTick(int I,float D){
   return;
  }
  const bool Sight=Gap<4200&&Visible(At+Up*142,Here+Up*87);
- if(!E.Aggro&&Gap<(Black?2370:1940)&&Sight)E.Aggro=true;
+ if(!E.Aggro&&Gap<AlertReach(E,Black?2370.f:1940.f)&&Sight){E.Aggro=true;RevealDagger(true);}
  if(!E.Aggro){if(E.Mode==Strike)Disengage();return;}
  if(E.Mode!=Strike){
   E.DragonMove=0;E.DragonPhase=0;

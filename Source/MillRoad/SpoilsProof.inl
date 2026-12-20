@@ -73,13 +73,16 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("SpoilsProof"))){
   Check(Sheet.Coins-Silver>=10*(Enemy.Level+1)&&GearCount()<10,TEXT("silver without gear"));
   if(!Loot.Num()||Loot.Last().Material())Reward(4,Here+Front*195,true);
   const int FloorCount=Loot.Num(),FloorGear=GearCount();
-  Loot.Last().Item.Sigil=6;
+  // Mark the existing drop with an unmistakable power to detect overwrites.
+  Loot.Last().Item.Power=901;
   Use();Check(Sheet.Items.Num()==Hero::PackSize&&Loot.Num()==FloorCount,TEXT("no deletion on full pack"));
   Enemy.Start(Idle,1);Enemy.HP=Enemy.Max;Enemy.Hunt=1;Enemy.Group=17;
   Hit(5,500000,Front,0);
-  Check(GearCount()==FloorGear+1&&Loot.Last().Item.Sigil==2&&Loot[FloorCount-1].Item.Sigil==6,TEXT("hunt modifies its own gear"));
+  const Gear HuntReward=Loot.Last().Item;
+  Check(GearCount()==FloorGear+1&&!Loot.Last().Material()&&HuntReward.Quality>=2&&
+        HuntReward.Power<901&&Loot[FloorCount-1].Item.Power==901,TEXT("hunt adds its own gear"));
   Sheet.Items.Pop();FocusDrop=-1;Use();
-  Check(Sheet.Items.Num()==Hero::PackSize&&GearCount()==FloorGear&&Sheet.Items.Last().Sigil==2,TEXT("pick up correct item"));
+  Check(Sheet.Items.Num()==Hero::PackSize&&GearCount()==FloorGear&&Sheet.Items.Last().Power==HuntReward.Power&&Sheet.Items.Last().Title()==HuntReward.Title(),TEXT("pick up correct item"));
   Sheet.Items.Reset();
   for(int Sea=0;Sea<=1;Sea++){
    int Relics=Sheet.Cargo[7];SeaLoot(Sea!=0,5,Here);

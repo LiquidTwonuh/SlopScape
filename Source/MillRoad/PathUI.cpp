@@ -2,6 +2,7 @@
 using namespace Road;
 
 void FRoadGame::InspectFamily(int Family){
+ SwordPanel=0;
  CancelDrag();
  BrowseStyle=FMath::Clamp(Family,0,6);
  BindSlot=PickingArt=-1;
@@ -69,6 +70,12 @@ bool FRoadGame::ChangeLayout(int Family,int Art,int Slot){
  for(int I=0;I<10;I++)if(Bar[I]==Art)Old=I;
  const bool Equipped=Sheet.EquippedFamily()==Family;
  if(Old==Slot){KeyFeedback.Reset();return false;}
+ // An equipped sword art stays on its key when the normal bar changes.
+ // Never move its recovery to another skill or import a different timer.
+ if(Equipped&&(Sheet.SwordIndex(Slot)>=0||Sheet.SwordIndex(Old)>=0)&&
+    (Cool[Slot]>0||(Old!=INDEX_NONE&&Cool[Old]>0))){
+  KeyFeedback=TEXT("Wait for these skills to recover before swapping.");return false;
+ }
  if(Old!=INDEX_NONE){
   Swap(Bar[Slot],Bar[Old]);
   if(Equipped)Swap(Cool[Slot],Cool[Old]);

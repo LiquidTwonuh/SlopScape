@@ -77,10 +77,8 @@ void RoadClean(FRoadGame& Game){
  Game.ArtEchoes.Reset();Game.SpellWake.Reset();
  for(Unit& U:Game.Servants)if(IsValid(U.Body))U.Body->Destroy();
  Game.Servants.Reset();
- Game.Chain=Game.Stacks=0;Game.EchoKey=-1;
- Game.Credited=Game.Repeating=Game.ShootingVolley=false;
- Game.Ripples.Reset();Game.EchoLeft=Game.Frenzy=Game.VolleyLeft=Game.LinkWait=Game.FaultLeft=Game.BellLeft=0;
- Game.Brand=Game.Counter=Game.AfterRoll=0;
+ Game.Chain=0;Game.Credited=false;
+ Game.Ripples.Reset();Game.ChainLeft=Game.Frenzy=Game.LinkWait=0;
  Game.Beats=0;Game.SweepHits.Reset();
  Game.Edge.Reset();Game.Shots.RemoveAll([](const Road::Bolt& B){return !B.Enemy;});Game.Storms.Reset();
  Game.Brand=Game.AfterRoll=Game.Counter=0;
@@ -106,6 +104,7 @@ void RaiseServant(FRoadGame& G,V Point,int Minimum=2){
 // Leave enough time for the feet to come down after a full turn.
 static float StaffRelease(const Unit& P){
  const int K=P.Skill;
+ if(K<0&&!ClassicMonk())return P.Variant==4?.92f:.76f;
  if(K==0||K==1||K==4||K==8||K==9||(K<0&&P.Variant==4))return .90f;
  return K<0?.59f:.79f;
 }
@@ -122,6 +121,8 @@ void FRoadGame::Attack(int Slot){
   if(P.Mode==Strike&&((P.Skill==3&&Beats<3)||(P.Skill==9&&Beats<2)))return;
   MonkAttack(Slot);return;
  }
+ const int OverrideIndex=Sheet.SwordIndex(Slot);
+ if(OverrideIndex>=0){SwordAttack(OverrideIndex);return;}
  const int Art=Slot<0?-1:Sheet.Action(Slot);
  if(Art>=0&&!SkillReady(St,Art))return;
  int K=ArtBase(St,Art);
@@ -152,10 +153,9 @@ void FRoadGame::Attack(int Slot){
  const bool BoltCast=St==2&&K<=2&&Art<10;
  const bool RangedBasic=BoltCast||BowBasic||(St==6&&Slot<0);
  if(RangedBasic&&BoltLock>0)return;
- const bool Free=Slot>=0&&EchoKey==Art&&EchoLeft>0;
  const bool BlinkCast=IsBlink(St,Art),Behind=IsShadowstep(St,Art);
  const auto Travel=Art>=10?RoadTravel{}:Journey(St,K);
- if(Slot>=0&&!Free&&(K<0||K>=10||Cool[Slot]>0||(BlinkCast&&Blink.Count==0)||Mana<Sheet.Cost(Art)))return;
+ if(Slot>=0&&(K<0||K>=10||Cool[Slot]>0||(BlinkCast&&Blink.Count==0)||Mana<Sheet.Cost(Art)))return;
  const bool QueuedTravel=TravelAim.Queued&&TravelAim.Slot==Slot&&TravelAim.Family==St&&TravelAim.Art==Art;
  const bool Guided=QueuedTravel||(!ClassicTravel()&&CanGuide(St,Art));
  // Wheel, click and direct casts have no held-key release event. Resolve
@@ -169,22 +169,20 @@ void FRoadGame::Attack(int Slot){
   Notice(ArtName(St,Art),TEXT("Landing no longer available."),1.f);
   TravelAim={};Buffer=0;Next=Prime=-1;return;
  }
- // Validate and move once, before committing any resource or free repeat.
+ // Validate the landing and move before paying the cost.
  if((BlinkCast||Behind)&&!RoadStep(*this,Behind,Travel.Forward,Guided?&PointAt:nullptr)){
   TravelAim={};
   Buffer=0;Next=Prime=-1;
   return;
  }
- if(Slot>=0&&!Free){
+ if(Slot>=0){
   const float Recovery=Sheet.Delay(Art)*FMath::Max(.35f,1-Sheet.Mod(2)-.05f*Sheet.Perk(1));
   if(BlinkCast){Blink.Spend(Recovery);AdvanceBlink(0);}
   else Cool[Slot]=Recovery;
   Mana-=Sheet.Cost(Art);
  }
- Repeating=Free;Credited=false;
- if(Free){EchoKey=-1;EchoLeft=0;}
- ShootingVolley=St==4&&VolleyLeft>0&&K<0;
- if(ShootingVolley)VolleyLeft=0;
+ SwordCast=-1;RevealDagger();
+ Credited=false;
  P.Charge=BowBasic?1.f:P.Mode==Draw?Sat(P.Clock/DrawTime()):0.f;
  QueuedDraw=0;
  // Sync resets the index on equipment changes. Never hand a fourth or
@@ -276,7 +274,7 @@ void FRoadGame::Attack(int Slot){
   const float Haste=Rate-1.f;
   const float Tempo=1.f+Haste/(1.f+.27f*Haste);
   static const bool Classic=FParse::Param(FCommandLine::Get(),TEXT("ClassicTempo"));
-  const float Weight=Classic||K>=0?1.f:St==3?1.08f:St==0?1.06f:1.f;
+  const float Weight=Classic||K>=0?1.f:St==3?1.23f:St==0?1.06f:1.f;
   const float CutTimeScale=Weight*(St==3?1.14f:1.07f)/Tempo;
   if(St==0&&K<0){
    const auto& BeatData=GreatswordChain[P.Variant];
@@ -304,6 +302,7 @@ void FRoadGame::Attack(int Slot){
 }
 void FRoadGame::Impact(){
  if(Sheet.MonkStaff()){MonkImpact();return;}
+ if(SwordCast>=0){SwordImpact();return;}
  if(BranchArt>=10){if(!Beats){Beats=1;BranchImpact(BranchArt);}return;}
  auto& P=Units[0];V Pos=P.Feet();int St=Sheet.Style(),K=P.Skill;
  const int Code=K>=0?10*St+K:-1;
@@ -400,12 +399,10 @@ void FRoadGame::Impact(){
     if(((Chest-Muzzle)|Fwd)>0&&V::DistSquared2D(Pos,Chest)<=Gap*Gap&&Visible(Muzzle,Chest))ShotPoint=Chest;
    }
   }
-  int Count=Code==44||ShootingVolley?5:1;
+  const int Count=Code==44?5:1;
   int Kind=Arrow?(Code==45?0:Code==46?10:Code==48?12:4):St==6?7:(K==1?1:K==2?2:0);
   float Radius=Code==45||(!Arrow&&St==2&&Kind==0)?350.f:68.f;
-  bool Pierce=ShootingVolley||Code==40||Code==49||Code==69;
-  int ArcTarget=-1;
-  double ArcRange=0;
+  const bool Pierce=Code==40||Code==49||Code==69;
   for(int Shot=0;Shot<Count;Shot++){
    V Ray=(ShotPoint-Muzzle).GetSafeNormal().RotateAngleAxis((Shot-Count/2)*7.,Up);
    V To=Muzzle+Ray*(Pierce?4000.:V::Dist(ShotPoint,Muzzle));
@@ -416,10 +413,7 @@ void FRoadGame::Impact(){
     V Delta=E.Feet()+Up*(E.Wild()?E.AimHeight():E.Wolf()?66:97*E.Size())-Muzzle;
     double L=Ray|Delta;V Offset=Delta-Ray*L;
     if(L<=0||L>Best||Flat(Offset).Size()>(E.ModelId==66?31:52)*E.Size()||FMath::Abs(Offset.Z)>(E.Wild()&&E.ModelId>=66?35.:E.Wolf()?62.:96.)*E.Size())continue;
-    if(Pierce){
-     Hit(I,Damage*(ShootingVolley&&Shot!=2?.55f:1.f),Ray,340);
-     if(ShootingVolley&&!E.Wild()&&(ArcTarget<0||L<ArcRange)){ArcTarget=I;ArcRange=L;}
-    }
+    if(Pierce)Hit(I,Damage,Ray,340);
     else{Best=L;To=Muzzle+Ray*L;}
    }
    float Travel=Kind==2?.06f:FMath::Clamp(float(Best/(Arrow?4850:3200)),.048f,1.32f);
@@ -429,8 +423,6 @@ void FRoadGame::Impact(){
     Shots.Last().HasTip=true;
    }
   }
-  // A piercing volley resolves immediately and never reaches RoadMissiles.
-  if(ArcTarget>0)LegendaryMissile({Muzzle,Target,0,0,Damage,Radius,Kind,false,K,P.Charge},ArcTarget);
   return;
  }
 
@@ -470,7 +462,7 @@ void FRoadGame::Impact(){
     QuakeVeins.Add(Prev);
    }
   }
-  Burst(QuakePoint,Ink("ffc953"),58,681);
+  Burst(QuakePoint,Ink(Sheet.FrostBlade()?"a4edff":"ffc953"),58,681);
   Stop=FMath::Max(Stop,.066f);Shake=FMath::Max(Shake,10.f);
   Punch=FMath::Max(Punch,5.5f);
   Sound(TEXT("crack"),.72);
@@ -522,9 +514,10 @@ void FRoadGame::Impact(){
  }
  if(K>=0&&Code!=7){
   int Kind=Code==28?1:St==5?5:St==6?6:St==3?8:St==1?3:0;
-  Burst(Pos+Up*70+Fwd*91,RoadHue(Kind),24,490);
+  const auto StrikeTint=Sheet.FrostBlade()?Ink("93edff"):RoadHue(Kind);
+  Burst(Pos+Up*70+Fwd*91,StrikeTint,24,490);
   Shake=FMath::Max(Shake,Hits>0?5.f:2.f);
-  if(Omni)for(int I=0;I<28;I++)Sparks.Add({Pos+Up*35,Dir(I*360./28)*Reach*3+Up*126,RoadHue(Kind),.32f,3.f,{}});
+  if(Omni)for(int I=0;I<28;I++)Sparks.Add({Pos+Up*35,Dir(I*360./28)*Reach*3+Up*126,StrikeTint,.32f,3.f,{}});
  }
 }
 

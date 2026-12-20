@@ -5,6 +5,7 @@
 using namespace Road;
 
 void FRoadGame::QuestProof(){
+ if(Frame==1)ROAD_LOG(Display,TEXT("ROAD quest checks started"));
  auto Check=[&](bool OK,const TCHAR* What){
   if(!OK)ROAD_LOG(Error,TEXT("ROAD quest failed frame %d / %s"),Frame,What);
  };
@@ -172,7 +173,7 @@ void FRoadGame::QuestProof(){
     HuntStrike(Mob,1);
     Hit(Mob,1000000,Front,0);
     Check(Book[QSlain]&(1<<Index),TEXT("kill credit"));
-    Check(Loot.Num()&&Loot.Last().Item.Quality>=2&&Loot.Last().Item.Sigil==1+Index%6,TEXT("boss signature"));
+    Check(Loot.Num()&&!Loot.Last().Material()&&Loot.Last().Item.Quality>=2&&Loot.Last().Item.Affix>0,TEXT("rare or legendary boss drop"));
    }
   }
  }

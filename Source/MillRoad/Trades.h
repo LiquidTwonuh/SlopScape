@@ -16,7 +16,7 @@ inline const TaskDef Tasks[]={
  {TEXT("Herblore"),TEXT("Brew one mana vial"),3,2,-1,1},
  {TEXT(""),TEXT(""),-1,0,-1,0},
  {TEXT(""),TEXT(""),-1,0,-1,0},
- {TEXT("Runecraft"),TEXT("Inscribe equipped weapon"),7,3,-1,0},
+ {TEXT("Runecraft"),TEXT("Reforge gear under All trades"),-1,0,-1,0},
  {TEXT("Thieving"),TEXT("Open guarded caches"),-1,0,-1,0},
  {TEXT("Agility"),TEXT("Discover new landmarks"),-1,0,-1,0},
  {TEXT("Slayer"),TEXT("Hunt assigned targets until the contract is full"),-1,0,-1,0},

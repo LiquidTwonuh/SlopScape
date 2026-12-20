@@ -41,7 +41,8 @@ void FRoadGame::CaptureGear(){
  }
  auto* Cap=Host->MirrorCamera.Get();
  if(DirtyPortrait){
-  if((Sheet.MonkStaff()&&!Units[0].MonkMesh)||(Sheet.AshBlade()&&!Units[0].AshMesh))Pose(Units[0],0.f);
+  if((Sheet.MonkStaff()&&!Units[0].MonkMesh)||(Sheet.AshBlade()&&!Units[0].AshMesh)||
+     (Sheet.FrostBlade()&&!Units[0].FrostMesh))Pose(Units[0],0.f);
   Mannequin=Units[0];
   Mannequin.Start(Idle,1);Mannequin.Skill=-1;
   Mannequin.Move=Mannequin.React=Mannequin.Block=Mannequin.TurnBank=Mannequin.AimBlend=0;
@@ -52,6 +53,7 @@ void FRoadGame::CaptureGear(){
   TInlineComponentArray<UStaticMeshComponent*> Pieces(Mannequin.Body);
   for(auto* Piece:Pieces)Cap->ShowOnlyComponent(Piece);
   if(Mannequin.AshMesh)Cap->ShowOnlyComponent(Mannequin.AshMesh);
+  if(Mannequin.FrostMesh)Cap->ShowOnlyComponent(Mannequin.FrostMesh);
   if(Mannequin.MonkMesh)Cap->ShowOnlyComponent(Mannequin.MonkMesh);
  }
  TGuardValue<float> Session(Time,FittingTime);

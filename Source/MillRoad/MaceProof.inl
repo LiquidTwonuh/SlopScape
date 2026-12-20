@@ -6,7 +6,6 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MaceFilmProof"))){
  if(Tick==4){
   TrialBuild(6,5);Move(0,2,0);Sandbox.Freeze=true;Sandbox.Immortal=true;ToastTime=0;
   if(auto* HUD=PC->GetHUD())HUD->bShowHUD=false;
-  for(auto& Item:Sheet.Kit)Item.Sigil=0;
   if(Opponent){
    auto& E=Units[1];E.Max=E.HP=100000;E.Yaw=180;
    E.Body->SetActorLocation(Units[0].Body->GetActorLocation()+Front*184,false,nullptr,ETeleportType::TeleportPhysics);
@@ -68,7 +67,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MaceProof"))){
  if(Frame==Start){
   LoadKeys(true);TrialBuild(6,Style);Move(0,2,0);Sandbox.Freeze=true;Sandbox.Immortal=true;ToastTime=0;
   // Synthetic haste to exercise the 2.1x cap.
-  for(auto& Item:Sheet.Kit){Item.Sigil=0;Item.Affix=Fast?3:0;Item.Quality=Fast?4:0;}
+  for(auto& Item:Sheet.Kit){Item.Affix=Fast?3:0;Item.Quality=Fast?4:0;}
   Contacts=TestHits=0;
   Units[1].HP=Units[1].Max=100000;
  }

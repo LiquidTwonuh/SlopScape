@@ -57,7 +57,7 @@ void FRoadGame::ModifyHit(int Index,float& Damage,bool& Crit){
  // tougher targets grows a discipline faster. Exploration grants no practice.
  auto& P=Units[0];auto& E=Units[Index];int St=Sheet.Style();
  int PracticeXP=8+FMath::Clamp(E.Level,1,99)+(E.Boss()||E.Hunt>=0?6:0);
- TrainWeapon(Sheet.EquippedFamily(),TickDamage?FMath::Max(1,PracticeXP/6):PracticeXP);
+ if(E.Dummy<0)TrainWeapon(Sheet.EquippedFamily(),TickDamage?FMath::Max(1,PracticeXP/6):PracticeXP);
  if(TickDamage)return;
  auto Knows=[&](int I){return Sheet.Has(I);};
  auto Recover=[&](float Val){Mana=FMath::Min(100.f,Mana+Val);};
@@ -89,13 +89,17 @@ void FRoadGame::ModifyHit(int Index,float& Damage,bool& Crit){
    E.Poison=3;
    E.Venom=FMath::Max(E.Venom,FMath::Min(E.Venom+1,Knows(3)?5:3));
   }
-  if(Knows(2)&&((E.Feet()-P.Feet())|Dir(E.Yaw))>0)Damage*=1.6;
+  // Only direct dagger strikes qualify. Use the victim's facing at impact.
+  if(((E.Feet()-P.Feet())|Dir(E.Yaw))>0){
+   Crit=true;
+   if(Knows(2))Damage*=1.6f;
+  }
   if(Knows(4)&&AfterRoll>0)Damage*=1.35;
   if(Knows(5)&&E.Venom>=3&&P.Variant==2){Crit=true;P.HP=FMath::Min(P.Max,P.HP+8);}
   break;
  case 4:
   if(P.Charge>=.95f){
-   if(Knows(2)&&FMath::FRand()<.25f)Crit=true;
+   if(Knows(2)&&(E.Dummy<0||!Drill[E.Dummy].Fixed)&&FMath::FRand()<.25f)Crit=true;
    if(Knows(3))Damage*=1.3;
    if(Knows(4))E.Slow=3;
    if(Knows(5)&&Crit){Recover(18);for(float& T:Cool)T=FMath::Max(0.f,T-.55f);}
@@ -111,22 +115,18 @@ void FRoadGame::ModifyHit(int Index,float& Damage,bool& Crit){
   if(Knows(5)&&E.Slow>0&&P.Skill<=0)Crit=true;
   break;
  }
- RuneHit(Index,Crit);
+ ChainHit();
  float Force=Crit?1.2f:(St==3?.52f:.77f);
  if(Beat>.06f||Force*13>Impulse){
   Impulse=13*Force;Beat=0;ImpulseSide=P.Variant%2?1:-1;Punch=3.3f*Force;
   ImpactPointWS=E.Feet()+Up*(E.Wolf()?72:105*E.Size());
-  LightColor=Ink(Crit?"ffb456":St==2?"7fbaff":St==6?"55ffcc":"ff984d");
+  LightColor=Ink(Sheet.FrostBlade()?"8ceaff":Crit?"ffb456":St==2?"7fbaff":St==6?"55ffcc":"ff984d");
  }
 }
 void FRoadGame::OnParry(){
  TrainWeapon(7,14+Sheet.Level);
  auto& P=Units[0];Counter=1.45;
  Beat=0;Impulse=16;Punch=6;ImpulseSide=1;ImpactPointWS=P.Feet()+Up*130+Dir(P.Yaw)*77;LightColor=Ink("ffe781");
- if((Sheet.Style()==1||Sheet.Style()==5)&&Sheet.Active(2)){
-  for(float& T:Cool)T=0;
-  BellLeft=3;Sparks.Add({P.Feet()+Up*218,Up*46,Ink(RuneColors[2]),.85f,21,FString(RuneNames[2])});
- }
  if(Sheet.Style()==1&&Sheet.Has(4)){
   P.HP=FMath::Min(P.Max,P.HP+15);Mana=FMath::Min(100.f,Mana+20);
  }

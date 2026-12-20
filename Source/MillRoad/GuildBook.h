@@ -28,7 +28,7 @@ inline const TradeGuide FieldGuide[]={
  {"90cf73",TEXT("Plant at an herb bed. Each region grows one crop as you explore.")},
  {"b99aff",TEXT("Make remedies in the field.")},
  {},{},
- {"dba3ff",TEXT("Inscribe a worn piece. Two matching sigil points awaken its power.")},
+ {"dba3ff",TEXT("Choose a worn piece and check its next bonus before reforging.")},
  {"ffae82",TEXT("Scout enemy camps. Pick a stash once per camp or loot guarded chests.")},
  {"93d5ed",TEXT("Sprint on land or race between field sites. Gain stamina recovery.")},
  {"ffa496",TEXT("Find a slayer master, clear an assignment and return for your bounty.")},
@@ -49,8 +49,9 @@ inline BoneBurial BurialFor(int Batch,int Faith,int XP){
 }
 enum class GuildOp:uint8{
  Track,Net,Basket,Mill,Kiln,Roast,Feast,Steel,Temper,Thread,Line,Stitch,Plant,Tend,Reap,
- Life,Mana,Storm,Engrave,Etch,Lift,Smuggle,Run,Breath,Dispatch,Valor,Refuge,Mercy,Offer,Hull,Repair,Survey
+ Life,Mana,Storm,Etch,Lift,Smuggle,Run,Breath,Dispatch,Valor,Refuge,Mercy,Offer,Hull,Repair,Survey
 };
+inline constexpr int ReforgedAffix(int Affix){return Affix%4+1;}
 inline constexpr int VowId(GuildOp Op){
  return Op>=GuildOp::Valor&&Op<=GuildOp::Mercy?1+int(Op)-int(GuildOp::Valor):0;
 }
@@ -64,9 +65,6 @@ struct WorkOrder{
  const TCHAR* Effect;
  int A=-1,Amount=0,B=-1,Qty=0;
  int XP=0;
- int CostAt(int RankNow)const{
-  return Amount-(Op==GuildOp::Engrave?(RankNow>=40?2:RankNow>=10?1:0):0);
- }
 };
 inline const WorkOrder WorkOrders[]={
  {0,1,GuildOp::Track,TEXT("River fishing"),TEXT("Cast from a marked pier")},
@@ -91,8 +89,7 @@ inline const WorkOrder WorkOrders[]={
  {9,1,GuildOp::Life,TEXT("Life flask"),TEXT("Pack a healing dose"),3,2,2,1,54},
  {9,1,GuildOp::Mana,TEXT("Mana vial"),TEXT("Pack a restorative dose"),3,2,-1,0,42},
  {9,3,GuildOp::Storm,TEXT("Storm draught"),TEXT("10% more direct damage for 2 min or more"),3,4,7,1,115},
- {12,1,GuildOp::Engrave,TEXT("Inscribe"),TEXT("Apply chosen sigil to worn gear"),7,3,-1,0,80},
- {12,3,GuildOp::Etch,TEXT("Reforge"),TEXT("Rotate the bonus stat on worn gear"),7,2,8,1,105},
+ {12,1,GuildOp::Etch,TEXT("Reforge"),TEXT("Rotate the bonus stat on worn gear"),7,2,8,1,105},
  {13,1,GuildOp::Lift,TEXT("Lift supplies"),TEXT("Quiet camp   /   silver, hides and a relic"),9,1,-1,0,125},
  {13,3,GuildOp::Smuggle,TEXT("Smuggler's pact"),TEXT("Trade a parcel at a harbor for 65 silver"),7,2,6,2,90},
  {14,1,GuildOp::Run,TEXT("Trail race"),TEXT("Run to the marked field site before time runs out")},

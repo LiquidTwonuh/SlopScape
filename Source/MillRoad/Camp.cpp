@@ -99,6 +99,7 @@ void FRoadGame::StartSolo(){
  if(CampActive())return;
  OwnPing=FriendPing=FEnemyMark();PingReady=0;
  Camp.Reset();SoloOpen=true;Trial=false;
+ for(auto& Setup:Drill)Setup={};
  for(int I=Units.Num()-1;I>0;--I)if(Units[I].SiteId>=0){
   Units[I].Body->Destroy();Units.RemoveAt(I);
  }

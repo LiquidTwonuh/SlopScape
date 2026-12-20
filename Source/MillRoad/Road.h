@@ -26,10 +26,6 @@
 class UProceduralMeshComponent;
 namespace Road {
 using V=FVector;
-inline bool ClassicMonk(){
- static const bool Legacy=FParse::Param(FCommandLine::Get(),TEXT("ClassicMonk"));
- return Legacy;
-}
 inline const TCHAR* const StoreNames[]={TEXT("Home"),TEXT("Blacksmith"),TEXT("General Goods"),TEXT("Wayfarer Inn"),TEXT("Apothecary"),TEXT("Shipwright")};
 inline const V Up(0,0,1),Right(0,1,0),Front(1,0,0);
 inline float Sat(float X){return FMath::Clamp(X,0.f,1.f);}
@@ -40,12 +36,13 @@ inline V Flat(V P){P.Z=0;return P;}
 inline V Dir(float Degrees){return FRotator(0,Degrees,0).Vector();}
 inline FLinearColor Ink(const char* Code){return FLinearColor::FromSRGBColor(FColor::FromHex(ANSI_TO_TCHAR(Code)));}
 inline const TCHAR* const Styles[]={TEXT("Greatsword"),TEXT("Sword & shield"),TEXT("Staff"),TEXT("Dual daggers"),TEXT("Longbow"),TEXT("Mace"),TEXT("Scepter")};
+inline constexpr float StealthReach=400.f,SneakReach=120.f;
 struct AuraInfo {const TCHAR* Name;const TCHAR* Bonus;const char* Hue;};
 inline const AuraInfo Auras[]={
  {TEXT("Executioner"),TEXT("+25% direct damage to foes below half life"),"ff793f"},
  {TEXT("Ironmantle"),TEXT("Take 15% less damage"),"ffe095"},
  {TEXT("Winterveil"),TEXT("Chill nearby enemies every second"),"70dbff"},
- {TEXT("Nightbloom"),TEXT("+12% critical chance on direct hits"),"d694ff"},
+ {TEXT("Stealth"),TEXT("Detection   4 m in front, 1.2 m behind"),"b89bfa"},
  {TEXT("Tailwind"),TEXT("Draw your bow in 75% of the usual time"),"abf673"},
  {TEXT("Holy Hammers"),TEXT("Three hammers orbit you and strike nearby foes"),"ffcf51"},
  {TEXT("Soulthread"),TEXT("Leech 5% of direct damage as life"),"57ffd1"}
@@ -92,20 +89,14 @@ inline const TCHAR* const Tiers[]={TEXT("Copper"),TEXT("Iron"),TEXT("Bronze"),TE
 inline const TCHAR* const Slots[]={TEXT("Helm"),TEXT("Pauldrons"),TEXT("Cuirass"),TEXT("Gauntlets"),TEXT("Greaves"),TEXT("Weapon")};
 inline const TCHAR* const Grades[]={TEXT("Common"),TEXT("Magic"),TEXT("Rare"),TEXT("Legendary")};
 inline const char* const Palette[]={"e1dbc9","7dcaff","ffd070","ff9254"};
-enum Page { Play, Pause, Options, Bag, Tree, Lab, Confirm, Stats, Chart, Market, Journal, Guild, TitleScreen, Bindings, Conversation, Smithy };
+enum Page { Play, Pause, Options, Bag, Tree, Lab, Confirm, Stats, Chart, Market, Journal, Guild, TitleScreen, Bindings, Conversation, Smithy, Training };
 enum Act { Idle, Strike, Roll, Channel, Lunge, Reel, Fall, Draw };
-inline const TCHAR* const RuneNames[]={TEXT(""),TEXT("Faultline"),TEXT("Kingsguard"),TEXT("Rimeburst"),TEXT("Nightstride"),TEXT("Hawkeye"),TEXT("Bloodrush")};
-inline const char* const RuneColors[]={"d1a363","ff9051","f7d784","79deff","c298ff","acdf86","fe7586"};
-inline const TCHAR* const RuneTips[]={
- TEXT(""),TEXT("Melee crits erupt after 0.3s"),TEXT("Parry to refresh shield skills and empower a counter"),
- TEXT("Fire and lightning shatter chill for 14 mana"),TEXT("Land a mobility hit to repeat it free"),
- TEXT("Full draw primes a five-arrow volley"),TEXT("Three criticals grant 35% speed for 3s")};
 struct Ripple{V Spot;float Radius,Power,Left;int Kind;};
 inline const TCHAR* const Affixes[]={TEXT(""),TEXT("Critical chance"),TEXT("Cooldown reduction"),TEXT("Attack & cast speed"),TEXT("Life steal")};
 // Values are persistent save keys. New entries go at the end of the catalogue.
 enum class LegendId : uint16 {
  None=0, Landslide=1, Breakwater=2, Fuse=3, Knife=4, Stormstring=5, Bell=6, Ferryman=7,
- Vigil=8, Crowflight=9, Hearth=10, Hours=11, Saltwind=12, SloppyToppy=13, Assbringer=14
+ Vigil=8, Crowflight=9, Hearth=10, Hours=11, Saltwind=12, SloppyToppy=13, Assbringer=14, Frostborn=15
 };
 struct LegendInfo {
  LegendId Id;
@@ -117,12 +108,12 @@ TConstArrayView<LegendInfo> Legends();
 struct Gear {
  // Armor style used to be an unused random weapon ID. Keep it independent
  // from the family to avoid changing anyone's equipped appearance on load.
- int Slot=0,Tier=6,Style=0,Level=1,Quality=0,Power=0,Affix=0,Sigil=0,Family=0;
+ int Slot=0,Tier=6,Style=0,Level=1,Quality=0,Power=0,Affix=0,Family=0;
  LegendId Relic=LegendId::None;
  bool Smithed=false;
  static int SmithPower(int Tier,int Slot);
  bool CanImprove(int Rank)const;
- bool Bound()const{return Relic==LegendId::SloppyToppy||Relic==LegendId::Assbringer;}
+ bool Bound()const{return Relic==LegendId::SloppyToppy||Relic==LegendId::Assbringer||Relic==LegendId::Frostborn;}
  const LegendInfo* Legend()const;
  void AssignLegend(FRandomStream* Dice=nullptr);
  int Look()const{return Slot==5||!Family?0:1+Tier+7*(Family-1);}
@@ -135,6 +126,19 @@ struct Gear {
  static int PreferredArmor(int WeaponStyle);
  static Gear Roll(int Level,bool Rare,int Hunt,int WeaponStyle,FRandomStream& Dice,bool Boss=false);
 };
+Gear FrostSword();
+inline constexpr int SwordSlot(int Index){return Index+1;}
+inline const StaffArt& SwordArt(bool Frost,int Index){
+ static constexpr StaffArt Powers[2][3]={
+  {{TEXT("Cinder Wake"),TEXT("Fan embers 8 m ahead. Burn for 3 s."),14,3.5f,.71f,.43f},
+   {TEXT("Bellbreaker"),TEXT("Ring the blade. Expose nearby foes for 4 s."),18,6,.83f,.50f},
+   {TEXT("Last Rites"),TEXT("Heal 8% per foe struck below 40% life."),22,7.5f,.92f,.56f}},
+  {{TEXT("Winter Teeth"),TEXT("Send out three icy spears. Chill for 4 s."),14,3.5f,.72f,.44f},
+   {TEXT("Rime Prison"),TEXT("Root nearby foes in ice for 2 s."),18,6,.84f,.49f},
+   {TEXT("Shatter"),TEXT("Consume chill for double cleave damage."),22,7.5f,.92f,.56f}}
+ };
+ return Powers[int(Frost)][Index];
+}
 inline constexpr int ForgeRanks[]={1,3,5,7,9,12,15};
 struct ForgeQuote {
  Gear Pieces[6];
@@ -183,6 +187,18 @@ struct Hero {
  // Bits 0..15 store chests, Warden victories and exchange payouts.
  static constexpr int Wardens=127<<2,ReefChart=1<<16,ReefWon=1<<17,StaffGiven=1<<18;
  static constexpr int ReefPinned=1<<25,ReefClosed=1<<26,AshAccepted=1<<27,AshWon=1<<28,AshGiven=1<<29,AshClosed=1<<30,AshPin=MIN_int32;
+ int32 FrostJob=0;
+ uint8 SwordDisabled[2]={};
+ bool FrostBlade()const{return Kit[5].Relic==LegendId::Frostborn&&Kit[5].Quality==3;}
+ bool OwnsSword(bool Frost)const{
+  const auto Id=Frost?LegendId::Frostborn:LegendId::Assbringer;
+  return Kit[5].Relic==Id||Items.ContainsByPredicate([Id](const Gear& G){return G.Relic==Id;});
+ }
+ bool SwordEnabled(bool Frost,int Index)const{return Index>=0&&Index<3&&!(SwordDisabled[int(Frost)]&(1<<Index));}
+ int SwordIndex(int Slot)const{
+  const int Index=Slot-SwordSlot(0);
+  return (FrostBlade()||AshBlade())&&SwordEnabled(FrostBlade(),Index)?Index:-1;
+ }
  bool AshBlade()const{return Kit[5].Relic==LegendId::Assbringer&&Kit[5].Quality==3;}
  bool MonkStaff()const{return Kit[5].Relic==LegendId::SloppyToppy&&Kit[5].Quality==3;}
  bool MonkKnown()const{return (Marks&StaffGiven)!=0;}
@@ -213,8 +229,6 @@ struct Hero {
   Kit[5].Tier=0;
   for(int I=1;I<7;I++){Gear G=Kit[5];G.Style=I;Items.Add(G);}
  }
- int SigilPoints(int Id)const{int Count=0;for(auto& G:Kit)if(G.Sigil==Id)Count+=G.Quality==3?2:1;return Count;}
- bool Active(int Id)const{return SigilPoints(Id)>=2;}
  int Style()const{return Kit[5].Style;}
  int Need()const{return 70+Level*37+Level*Level*2;}
  // Style selects a rig and one of the original loadouts. A bound battle
@@ -268,6 +282,8 @@ struct FPursuit {
  float Alpha()const{return Sat(Clock/FMath::Max(Duration,.001f));}
 };
 struct Unit {
+ int Dummy=-1;
+ UProceduralMeshComponent* DummyMesh=nullptr;
  FlintPursuit HuntRun;
  FPursuit Chase;
  int Hunt=-1;
@@ -277,6 +293,8 @@ struct Unit {
  class UProceduralMeshComponent* DragonMesh=nullptr;
  class UProceduralMeshComponent* MonkMesh=nullptr;
  class UProceduralMeshComponent* AshMesh=nullptr;
+ class UProceduralMeshComponent* FrostMesh=nullptr;
+ float IceRoot=0;
  float MonkGrip=0;
  int DragonKind=0,DragonMove=0,DragonBeat=0;
  float DragonPhase=0,DragonAge=0,DragonAim=0,DragonLength=0;
@@ -311,7 +329,7 @@ struct Unit {
  bool Wolf()const{return Type==1;}
  bool Boss()const{return Type==3;}
  bool Pursuer()const{
-  return Hunt<0&&!Wild()&&((Wolf()&&(ModelId==-1||ModelId==9))||(Type==2&&(Role==0||Role==1)));
+  return Dummy<0&&Hunt<0&&!Wild()&&((Wolf()&&(ModelId==-1||ModelId==9))||(Type==2&&(Role==0||Role==1)));
  }
  bool Flintjaw()const{return Boss()&&(Hunt==2||Group==9007);}
  float Size()const{return Boss()?1.97f:1.f;}
@@ -378,6 +396,7 @@ inline constexpr int OptionsEnd=100+OptionRows[OptionTabs]*2;
 struct Click{FBox2D Bounds;int Code;};
 }
 struct FRoadGame {
+#include "TrainingState.inl"
  void Chatter(int Voice,bool Long=false);
  float LastChatter=-1;
  void WeaveHero(Road::Unit& U);
@@ -418,6 +437,7 @@ struct FRoadGame {
  FRandomStream FieldRolls;
  void SeaLoot(bool Monster,int Tier,FVector At);
  void TrainWeapon(int Family,int Amount);
+// Story, hunt and bellfounder state share this game's lifetime.
 #include "QuestApi.inl"
 #include "GuildState.inl"
 #include "TalkState.inl"
@@ -497,6 +517,15 @@ struct FRoadGame {
  bool CanGuide(int Family,int Art)const;
  bool Guiding()const{return TravelAim.Raw.IsValid()&&Time-TravelAim.Since>=.15f;}
  FTravelPoint GuidePoint();
+ struct FPole {
+  bool Waiting=false,Recast=false,Returning=false;
+  float Remaining=3;
+ } PoleVault;
+ bool VaultAiming()const;
+ float VaultRemaining()const{return PoleVault.Remaining;}
+ FTravelPoint VaultPoint();
+ void VaultTick(float Dt);
+ void LowerVault();
  void ReleaseGuide();
  FVector GuidedBranchEnd=FVector::ZeroVector;
  bool GuidedBranch=false;
@@ -585,11 +614,19 @@ struct FRoadGame {
  FVector Lead=FVector::ZeroVector;
  float Scope=0,ShoulderOffset=42,Flick=0,FlickTime=0,Beat=1,Punch=0,Impulse=0,ImpulseSide=0,Flow=0,Counter=0,AfterRoll=0,Brand=0;
  TArray<Road::Ripple> Ripples;
- int Chain=0,Stacks=0,EchoKey=-1;
- float ChainLeft=0,EchoLeft=0,VolleyLeft=0,Frenzy=0,FaultLeft=0,BellLeft=0,LinkWait=0;
- bool Credited=false,Repeating=false,ShootingVolley=false;
- void RuneTick(float D);
- void RuneHit(int Index,bool Critical);
+ int Chain=0;
+ float ChainLeft=0,Frenzy=0,LinkWait=0;
+ bool Credited=false;
+ void ChainTick(float D);
+ void ChainHit();
+ int SwordPanel=0,SwordCast=-1;
+ float SwordFlash=0,CastYaw=0;
+ int SwordEcho=-1;
+ FVector SwordOrigin=FVector::ZeroVector;
+ bool CheckSwordSave();
+ void SwordAttack(int Index);
+ void SwordImpact();
+ void SwordButton(int Id);
  class UProceduralMeshComponent* RelicLayer=nullptr;
  void WeaponGlow(const Road::Unit& Holder,FVector Viewer,float Seconds);
  float FlaskAt[2]={-10.f,-10.f};
@@ -656,6 +693,8 @@ struct FRoadGame {
  void ForgeHammers();
  void ToggleAura();
  void AuraTick(float D);
+ float AlertReach(const Road::Unit& Foe,float Normal)const;
+ void RevealDagger(bool Spotted=false);
  FVector HammerHead(int Arm,float Ago=0.f)const;
  void HolyGround(FVector Center,int Code,float Damage,float Life);
  bool InSeal(int Code)const;
@@ -669,13 +708,13 @@ struct FRoadGame {
  FVector SwimStart=FVector::ZeroVector;
  float HiddenFor=0;
  struct Workshop{
-  int Page=0,Slot=5,Rarity=2,Affix=1,Sigil=0,Foe=0,Count=1,Level=1,Amount=10,Harbor=0;
+  int Page=0,Slot=5,Rarity=2,Affix=1,Foe=0,Count=1,Level=1,Amount=10,Harbor=0;
   int Family=0;
   bool EditMonkRank=false;
   Road::Gear MakeGear(int GearSlot,int Tier,int Style)const{
    Road::Gear G;
    G.Slot=GearSlot;G.Tier=Tier;G.Style=Style;G.Family=GearSlot==5?0:Family;
-   G.Level=Level;G.Quality=Rarity;G.Affix=Affix;G.Sigil=Sigil;
+   G.Level=Level;G.Quality=Rarity;G.Affix=Affix;
    G.AssignLegend();
    G.Power=(GearSlot==5?Level+6:Level/3+2)+Rarity*2;
    return G;

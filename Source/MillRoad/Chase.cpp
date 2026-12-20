@@ -34,6 +34,10 @@ void FRoadGame::Camera(float D){
    Pitch=FMath::Lerp(Pitch,FMath::Clamp(DownAngle-6,-23.f,8.f),Blend(8));
   }
  }
+ // Keep the perched staff and the landing marker in view together.
+ const bool Vaulting=Sheet.MonkStaff()&&!ClassicMonk()&&P.Mode==Lunge&&P.Skill==0;
+ const float Lift=Vaulting?Ease(P.Alpha()/.32f)*(1.f-Ease((P.Alpha()-.52f)/.25f)):0.f;
+ if(Vaulting)Pos+=Up*(Lift*111.f);
  const bool Sailing=AtSea&&(Sheet.Skiff>0||Passage);
  if(Sailing)Pos+=Up*124;
  bool Ranged=!Sailing&&(Sheet.Style()==4||Sheet.Mage()||Prime>=0);
@@ -51,9 +55,9 @@ void FRoadGame::Camera(float D){
  // Keep true aim and the character's facing on the victim.
  const float Ambush=P.Mode==Lunge&&IsShadowstep(Sheet.Style(),BranchArt)?
                     1.f-Ease((P.Alpha()-.32f)/.41f):0.f;
- Offset+=Ambush*80.f;
+ Offset+=Ambush*80.f+Lift*65.f;
  ShoulderOffset=FMath::Lerp(ShoulderOffset,Flying?0.f:Offset,Blend(12));
- FRotator View(FMath::Lerp(Pitch,-23.f,Ambush),Yaw-23.f*Ambush,0);
+ FRotator View(FMath::Lerp(Pitch,-23.f,Ambush)-Lift*7.f,Yaw-23.f*Ambush,0);
  V Across=View.RotateVector(Right);
  V Speed=Flat(P.Body->GetVelocity());bool Rush=P.Mode==Lunge;
  float Run=P.Mode==Idle&&!Ranged&&Locked<0&&!Guard?Ease((Speed.Size()-200)/585):0;
@@ -71,6 +75,7 @@ void FRoadGame::Camera(float D){
  };
  V Pivot=Focus+Across*Limit(Focus,Focus+Across*ShoulderOffset);
  float Wanted=Flying?1.f:AtSea&&(Sheet.Skiff>0||Passage)?FMath::Max(760.f,Zoom*1.95f):FMath::Lerp(Zoom,AimRange,Scope);
+ if(Vaulting)Wanted=FMath::Lerp(Wanted,FMath::Max(Wanted,760.f),Lift);
  if(!Flying&&!AtSea)for(const auto& Room:Rooms){
   V Relative=P.Feet()-Room.Floor;
   if(FMath::Abs(Relative.Z)>260||Relative.SizeSquared2D()>1000.*1000.)continue;

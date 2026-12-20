@@ -18,7 +18,7 @@ float StaffStrideRange(const Unit& P){
 float StaffProgress(int Skill,float Phase){
  auto Step=[Phase](float A,float B){return Ease((Phase-A)/(B-A));};
  switch(Skill){
-  case 0:return Step(.065f,.68f);
+  case 0:return Step(.34f,.75f);
   case 3:return .28f*Step(.045f,.20f)+.32f*Step(.31f,.44f)+.40f*Step(.54f,.68f);
   case 4:return Step(.10f,.50f);
   case 7:return Step(.10f,.38f);
@@ -93,4 +93,80 @@ void AdvanceStaffStride(FRoadGame& G,float D){
     -Dir(P.Yaw)*233+Up*191,RoadHue(9),.221f,3.2f,{}});
  }
 }
+}
+
+bool FRoadGame::VaultAiming()const{
+ return PoleVault.Waiting&&Sheet.MonkStaff()&&Units.Num()&&Units[0].Mode==Lunge&&Units[0].Skill==0;
+}
+
+void FRoadGame::LowerVault(){
+ if(!VaultAiming())return;
+ PoleVault.Waiting=PoleVault.Recast=false;PoleVault.Returning=true;
+ Units[0].Aim=V::ZeroVector;
+ Buffer=0;Next=Prime=-1;
+}
+
+// The same floor solver powers the reticle and the actual launch. Free aim
+// flies over intervening enemies. A hard lock targets the far side of one.
+FRoadGame::FTravelPoint FRoadGame::VaultPoint(){
+ FTravelPoint Point;
+ if(!VaultAiming()||Flying||AtSea)return Point;
+ const auto& P=Units[0];
+ const V Start=P.Feet();
+ constexpr float Reach=1500.f;
+ Point.Foe=TravelLock(*this);
+ V Delta;
+ if(Point.Foe>0){
+  const auto& Foe=Units[Point.Foe];
+  Delta=Flat(Foe.Feet()-Start);
+  const double Beyond=Foe.Body->GetCapsuleComponent()->GetScaledCapsuleRadius()+
+   P.Body->GetCapsuleComponent()->GetScaledCapsuleRadius()+44.;
+  Delta+=Delta.GetSafeNormal()*Beyond;
+ }else Delta=Flat(AimPoint(4500)-Start);
+ if(Delta.SizeSquared2D()<80.*80.){
+  Point.Clear=true;Point.Floor=Start;return Point;
+ }
+ Point.Short=Delta.SizeSquared2D()>Reach*Reach;
+ Point.Floor=Start+Delta.GetClampedToMaxSize(Reach);
+ V Landing;
+ Point.Clear=StepLanding(*this,Point.Floor,true,Landing);
+ if(Point.Clear){
+  Point.Short|=V::DistSquared2D(Point.Floor,Landing)>400;
+  Point.Floor=Landing-Up*P.Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+ }
+ return Point;
+}
+
+void FRoadGame::VaultTick(float D){
+ auto& P=Units[0];
+ if(P.Mode!=Lunge||P.Skill!=0||!Sheet.MonkStaff()||Flying||AtSea){
+  PoleVault={};return;
+ }
+ if(PoleVault.Returning){
+  // Reverse the lift for a controlled dismount. Never reach the impact.
+  P.Clock=FMath::Max(0.f,P.Clock-2.6f*D);
+  if(P.Clock==0){P.Start(Idle,1);P.Skill=-1;PoleVault={};}
+  return;
+ }
+ const int FocusId=TravelLock(*this);
+ const float Heading=FocusId>0?(Units[FocusId].Feet()-P.Feet()).Rotation().Yaw:Yaw;
+ P.Yaw=FMath::FixedTurn(P.Yaw,Heading,840.f*D);
+ const float Apex=.32f*P.Duration;
+ if(P.Clock<Apex)return;
+ PoleVault.Remaining-=FMath::Min(D,P.Clock-Apex);
+ P.Clock=Apex;
+ if(PoleVault.Recast){
+  PoleVault.Recast=false;
+  const FTravelPoint Point=VaultPoint();
+  if(Point.Clear){
+   PoleVault.Waiting=false;
+   P.Aim=Flat(Point.Floor-P.Feet());
+   if(!P.Aim.IsNearlyZero())P.Yaw=P.Aim.Rotation().Yaw;
+   P.Stun=FMath::Max(P.Stun,P.Impact-P.Clock);
+   P.Push=V::ZeroVector;
+   Sound(TEXT("rush"),.65f);return;
+  }
+  Notice(TEXT("Vault"),TEXT("Aim at open ground."),.75f);
+ }
+ if(PoleVault.Remaining<=0)LowerVault();
 }

@@ -20,7 +20,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("ArcanaProof"))){
  if(T==0){
   TrialBuild(6,Run.Family);Sandbox.Freeze=Sandbox.Immortal=true;
   Move(0,1,135);ToastTime=0;BoltLock=0;Frenzy=Run.Pass?3.f:0.f;
-  for(auto& Item:Sheet.Kit){Item.Sigil=0;Item.Affix=Run.Pass?3:0;Item.Quality=Run.Pass?4:0;}
+  for(auto& Item:Sheet.Kit){Item.Affix=Run.Pass?3:0;Item.Quality=Run.Pass?4:0;}
   Sheet.Training[Run.Family]=Run.Pass?Hero::PracticeAt(99):0;
   if(Run.Art>=0)Sheet.Order[Run.Family][0]=Run.Art;
   Run.Released=false;Run.Peak=Run.Travel=0;

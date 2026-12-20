@@ -51,7 +51,7 @@ void FRoadGame::OutfitProof(){
   for(int I=0;I<6;++I){
    const auto& A=Before.Kit[I];const auto& B=Sheet.Kit[I];
    Check(A.Slot==B.Slot&&A.Family==B.Family&&A.Style==B.Style&&A.Tier==B.Tier&&A.Level==B.Level&&A.Quality==B.Quality&&
-         A.Power==B.Power&&A.Affix==B.Affix&&A.Sigil==B.Sigil,TEXT("item changed"));
+         A.Power==B.Power&&A.Affix==B.Affix,TEXT("item changed"));
   }
  };
  const int T=Elapsed%Span;

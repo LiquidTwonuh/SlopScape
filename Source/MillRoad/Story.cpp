@@ -318,7 +318,7 @@ static int Nearby(const FRoadGame& G){
  return -1;
 }
 static bool InPursuit(const FRoadGame& G){
- for(const auto& E:G.Units)if(E.Aggro&&!E.Dead()&&V::DistSquared2D(E.Feet(),G.Units[0].Feet())<1200.*1200.)return true;
+ for(const auto& E:G.Units)if(E.Dummy<0&&E.Aggro&&!E.Dead()&&V::DistSquared2D(E.Feet(),G.Units[0].Feet())<1200.*1200.)return true;
  return false;
 }
 void Tick(FRoadGame& G,float D){

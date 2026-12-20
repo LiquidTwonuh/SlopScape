@@ -86,6 +86,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("StoryProof"))){
   Verify(QS::State(*this,Id)==4&&Sheet.Coins==Silver,Id,TEXT("no story claim at Slayer master"));
  };
  if(Frame==4){
+  ROAD_LOG(Display,TEXT("ROAD story visiting first giver"));
   Failures=StepsTaken=Paid=WardensFought=0;
   TrialBuild(0,0);Sandbox.Freeze=Sandbox.Immortal=true;ToastTime=0;
   TSet<FString> StoryTitles,LeadNames;

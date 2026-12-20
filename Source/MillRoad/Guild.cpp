@@ -78,7 +78,7 @@ float FRoadGame::GuildWard()const{
  return Sheet.Patron==2&&Sheet.Faith>0?.78f:1.f;
 }
 void FRoadGame::GuildReset(){
- GuildStarted=true;GuildTrial=Trial;GuildBatch=1;GuildSlot=5;GuildRune=1;QuarryPage=0;
+ GuildStarted=true;GuildTrial=Trial;GuildBatch=1;GuildSlot=5;QuarryPage=0;
  GuildSecond=GuildPulse=GuildFlash=GuildGrace=GuildStride=GuildRace=GuildSprint=GuildMeal=GuildTonic=0;
  GuildPin=GuildTrack=GuildCourse=GuildItem=-1;
  GuildJob=TradeExists(Sheet.TrackedTrade)?Sheet.TrackedTrade:0;
@@ -118,7 +118,8 @@ void FRoadGame::GuildTick(float D){
    Notice(TEXT("Feverleaf is ripe"),FString(Regions[I])+TEXT("    /    ")+KeyText(37)+TEXT("   Farming"),2.f);
   if(Sheet.Patron>0&&Sheet.Faith>0&&!Flying){
    bool Hostile=false;
-   for(int I=1;I<Units.Num();++I)if(Units[I].Aggro&&!Units[I].Dead()&&V::DistSquared(Units[I].Feet(),P.Feet())<3400.*3400){Hostile=true;break;}
+   // An engaged practice dummy can attract pets without training Prayer.
+   for(int I=1;I<Units.Num();++I)if(Units[I].Dummy<0&&Units[I].Aggro&&!Units[I].Dead()&&V::DistSquared(Units[I].Feet(),P.Feet())<3400.*3400){Hostile=true;break;}
    if(Sheet.Patron==3){
     P.HP=FMath::Min(P.Max,P.HP+.02f*P.Max);Mana=FMath::Min(100.f,Mana+3);
    }
@@ -161,15 +162,17 @@ void FRoadGame::GuildButton(int Id){
   if(GuildItem!=Selected){GuildItem=Selected;return;}
   GuildItem=-1;
   const int Amount=G.Quality+1,Slot=G.Slot==5?8:4;
-  if(!Sheet.Fits({{Slot,Amount},{7,G.Sigil?G.Quality:0}},-1)){
+  const int Relics=G.Quality>=2?G.Quality:0;
+  if(!Sheet.Fits({{Slot,Amount},{7,Relics}},-1)){
    Notice(TEXT("Backpack full"),TEXT("Make room for the salvage first."));return;
   }
   Sheet.Cargo[Slot]+=Amount;
-  if(G.Sigil)Sheet.Cargo[7]+=G.Quality;
+  Sheet.Cargo[7]+=Relics;
   GuildGain(6,18+G.Tier*5);Sheet.Items.RemoveAt(Selected);
   Selected=FMath::Max(0,Selected-1);
   PackPage=Selected/50;
   GuildReceipt=FString::Printf(TEXT("Salvaged %s    /    +%d %s"),*G.Title(),Amount,Goods[Slot]);
+  if(Relics)GuildReceipt+=FString::Printf(TEXT("    +%d relics"),Relics);
   Sound(TEXT("club"),.3f);Save(false);return;
  }
  if(Menu!=Guild)return;
@@ -188,7 +191,6 @@ void FRoadGame::GuildButton(int Id){
  }
  if(Id==4031){GuildBatch=GuildBatch==1?5:1;return;}
  if(Id==4032){GuildSlot=(GuildSlot+1)%6;return;}
- if(Id==4033){GuildRune=GuildRune%6+1;return;}
  if(Id==4054||Id==4055){
   if(GuildJob!=15)return;
   constexpr int Pages=(int(UE_ARRAY_COUNT(Harvest::Rows))+QuarryRows-1)/QuarryRows;
@@ -280,7 +282,7 @@ void FRoadGame::GuildOrder(int Which,bool Shortcut){
  auto& Stock=Sheet.Cargo;
  auto Fail=[&](const TCHAR* Detail){GuildReceipt=Detail;};
  const int Packs=GuildBulk(Op)?GuildBatch:1;
- const int UnitCost=Order.CostAt(Level);
+ const int UnitCost=Order.Amount;
  if((Order.A>=0&&Stock[Order.A]<UnitCost*Packs)||(Order.B>=0&&Stock[Order.B]<Order.Qty*Packs))
   return Fail(TEXT("Gather the highlighted supplies first."));
  auto Produce=[&](int Output,int Amount,int Extra=-1,int Bonus=0){
@@ -361,10 +363,7 @@ void FRoadGame::GuildOrder(int Which,bool Shortcut){
  case GuildOp::Storm:
   if(GuildTonic>60)return Fail(TEXT("Storm draught still active."));
   GuildTonic=120+2*(Level-1);break;
- case GuildOp::Engrave:
-  if(GearSlot.Sigil==GuildRune)return Fail(TEXT("Already inscribed with this sigil."));
-  GearSlot.Sigil=GuildRune;break;
- case GuildOp::Etch:GearSlot.Affix=GearSlot.Affix%4+1;break;
+ case GuildOp::Etch:GearSlot.Affix=ReforgedAffix(GearSlot.Affix);break;
  case GuildOp::Lift:{
   int SiteId=GuildNear(13);
   if(SiteId<0)return Fail(TEXT("All caches picked."));
@@ -372,7 +371,7 @@ void FRoadGame::GuildOrder(int Which,bool Shortcut){
    Destination=SiteId;
    GuildReceipt=TEXT("Camp marked. Get within 11 m and break enemy pursuit.");return;
   }
-  for(const auto& E:Units)if(E.Aggro&&!E.Dead()&&V::Dist(P.Feet(),E.Feet())<2000)
+  for(const auto& E:Units)if(E.Dummy<0&&E.Aggro&&!E.Dead()&&V::Dist(P.Feet(),E.Feet())<2000)
    return Fail(TEXT("Break enemy pursuit first."));
   if(!Produce(4,2,7,1))return;
   Sheet.Picked[SiteId/64]|=uint64(1)<<(SiteId%64);
@@ -425,11 +424,8 @@ void FRoadGame::GuildOrder(int Which,bool Shortcut){
  if(Order.A>=0)Stock[Order.A]-=UnitCost*Packs;
  if(Order.B>=0)Stock[Order.B]-=Order.Qty*Packs;
  GuildGain(GuildJob,Order.XP*Packs);
- if(Op==GuildOp::Engrave||Op==GuildOp::Etch){
-  GuildReceipt=GearSlot.Title()+TEXT("   /   ");
-  if(Op==GuildOp::Etch)GuildReceipt+=GearSlot.BonusText();
-  else if(GearSlot.Quality==3)GuildReceipt+=RuneNames[GearSlot.Sigil];
-  else GuildReceipt+=TEXT("Inscribed");
+ if(Op==GuildOp::Etch){
+  GuildReceipt=GearSlot.Title()+TEXT("   /   ")+GearSlot.BonusText();
   GuildReceipt+=FString::Printf(TEXT("   ·   +%d XP"),Order.XP*Packs);
  }
  if(GuildReceipt.IsEmpty())GuildReceipt=FString::Printf(TEXT("%s   /   +%d %s XP"),Order.Name,Order.XP*Packs,Tasks[GuildJob].Name);

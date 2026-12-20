@@ -25,6 +25,7 @@ void FRoadGame::Test(){
  if(FParse::Param(FCommandLine::Get(),TEXT("DragProof"))){DragProof();return;}
  if(FParse::Param(FCommandLine::Get(),TEXT("OutfitProof"))){OutfitProof();return;}
  using namespace Road;
+#include "TrainingProof.inl"
  auto Tap=[&](FKey K,int At,int End=0){
   if(Frame!=At&&Frame!=(End?End:At+2))return;
   FInputKeyEventArgs A;A.Key=K;A.Event=Frame==At?IE_Pressed:IE_Released;A.AmountDepressed=Frame==At?1:0;
@@ -35,6 +36,36 @@ void FRoadGame::Test(){
   P.Body->SetActorLocation(Ground(V(Y*100,X*100,0))+Up*97,false,nullptr,ETeleportType::TeleportPhysics);
   P.Yaw=Yaw=Heading;Pitch=-9;Snap=true;Locked=-1;
  };
+#include "StealthProof.inl"
+#include "PoleProof.inl"
+#include "SwordProof.inl"
+#include "FrostProof.inl"
+ auto CheckChain=[&](){
+  TrialBuild(3,0);
+  Stamina=12;Cool[0]=3;
+  for(int I=0;I<3;I++){
+   float Damage=100;bool Critical=true;
+   Credited=false;ModifyHit(1,Damage,Critical);
+   // Hitting multiple targets with one attack still earns a single link.
+   ChainTick(.2f);ModifyHit(1,Damage,Critical);
+  }
+  bool Valid=Chain==3&&Stamina==20&&Cool[0]>2&&Cool[0]<3&&Frenzy<=0&&Ripples.IsEmpty();
+  ChainTick(1.6f);
+  Valid&=Chain==0;
+  TrialBuild(3,1);Cool[0]=3;OnParry();
+  Valid&=Counter>0&&Cool[0]==3;
+  TrialBuild(3,2);Units[1].Slow=2;Mana=45;
+  float Damage=100;bool Critical=true;
+  ModifyHit(1,Damage,Critical);
+  Valid&=Units[1].Slow==2&&Mana==45&&Ripples.IsEmpty();
+  if(!Valid)ROAD_LOG(Error,TEXT("ROAD chain failed"));
+  else ROAD_LOG(Display,TEXT("ROAD chain complete"));
+  Button(450);
+ };
+ if(FParse::Param(FCommandLine::Get(),TEXT("ChainProof"))){
+  if(Frame==5){CheckChain();FPlatformMisc::RequestExit(false);}
+  return;
+ }
 #include "SmithyProof.inl"
 #include "DashProof.inl"
 #include "AnvilProof.inl"
@@ -278,7 +309,7 @@ void FRoadGame::Test(){
   Tap(EKeys::Eight,529);
   if(Frame==568&&(QuakeVeins.IsEmpty()||QuakeAge>1))ROAD_LOG(Error,TEXT("ROAD missing fault"));
   if(Frame==628){
-   Gear NewItem=Sheet.Kit[0];NewItem.Tier=5;NewItem.Power+=14;NewItem.Affix=3;NewItem.Sigil=3;NewItem.Quality=3;
+   Gear NewItem=Sheet.Kit[0];NewItem.Tier=5;NewItem.Power+=14;NewItem.Affix=3;NewItem.Quality=3;
    Selected=Sheet.Items.Add(NewItem);SetPage(Bag);
   }
   if(Frame==663){Button(250);Button(253);}
@@ -492,8 +523,8 @@ void FRoadGame::Test(){
    ROAD_LOG(Error,TEXT("ROAD talent or rebind failed"));
   }
   SetPage(Play);
-  Sheet.BeastKind=1;Sheet.Bonds=3;Sheet.Order[4][7]=13;Sheet.Ledger[4]=1;Sheet.Ledger[5]=1;Sheet.Faith=39;Sheet.Garden[0]=7;Sheet.ShieldTraining=315;Sheet.Skiff=2;Sheet.Finds[2]=0x101;Sheet.Trades[17]=441;Sheet.Cargo[6]=7;Sheet.Bones=71;Sheet.Coins=515;Sheet.XP=71;Sheet.Kit[5].Sigil=4;Save(false);Sheet=Hero();Save(true);
-  if(Sheet.BeastKind!=1||Sheet.Bonds!=3||Sheet.Order[4][7]!=13||Sheet.Ledger[4]!=1||Sheet.Ledger[5]!=1||Sheet.ShieldTraining!=315||Sheet.Faith!=39||Sheet.Garden[0]!=7||Sheet.Skiff!=2||Sheet.Trades[17]!=441||Sheet.Cargo[6]!=7||Sheet.Bones!=71||Sheet.Finds[2]!=0x101||Sheet.Kit[5].Sigil!=4||Sheet.Coins!=515||Sheet.XP!=71||Sheet.Action(9)!=0||Sheet.Nodes[0]!=5||Sheet.Order[1][0]!=0){ROAD_LOG(Error,TEXT("ROAD save round trip failed"));}
+  Sheet.BeastKind=1;Sheet.Bonds=3;Sheet.Order[4][7]=13;Sheet.Ledger[4]=1;Sheet.Ledger[5]=1;Sheet.Faith=39;Sheet.Garden[0]=7;Sheet.ShieldTraining=315;Sheet.Skiff=2;Sheet.Finds[2]=0x101;Sheet.Trades[17]=441;Sheet.Cargo[6]=7;Sheet.Bones=71;Sheet.Coins=515;Sheet.XP=71;Sheet.Kit[5].Affix=4;Save(false);Sheet=Hero();Save(true);
+  if(Sheet.BeastKind!=1||Sheet.Bonds!=3||Sheet.Order[4][7]!=13||Sheet.Ledger[4]!=1||Sheet.Ledger[5]!=1||Sheet.ShieldTraining!=315||Sheet.Faith!=39||Sheet.Garden[0]!=7||Sheet.Skiff!=2||Sheet.Trades[17]!=441||Sheet.Cargo[6]!=7||Sheet.Bones!=71||Sheet.Finds[2]!=0x101||Sheet.Kit[5].Affix!=4||Sheet.Coins!=515||Sheet.XP!=71||Sheet.Action(9)!=0||Sheet.Nodes[0]!=5||Sheet.Order[1][0]!=0){ROAD_LOG(Error,TEXT("ROAD save round trip failed"));}
   else ROAD_LOG(Display,TEXT("ROAD save round trip OK"));
   Sheet=Before;
  }
@@ -501,9 +532,9 @@ void FRoadGame::Test(){
  if(Frame==1610){Button(450);Move(-62,-62,0);}
  if(Frame==1662){Move(-62,-45,180);Units[0].Stun=2;}
  if(Frame==1735){
-  TrialBuild(0,1);Guard=true;Parry=.16;auto& P=Units[0];float HP=P.HP;
+  TrialBuild(0,1);Guard=true;Parry=.16;Cool[0]=3;auto& P=Units[0];float HP=P.HP;
   Hurt(35,P.Feet()+Dir(P.Yaw)*80,1);
-  if(P.HP!=HP||Units[1].Mode!=Reel||Counter<=0||BellLeft<=0){ROAD_LOG(Error,TEXT("ROAD parry failed"));}
+  if(P.HP!=HP||Units[1].Mode!=Reel||Counter<=0||Cool[0]!=3){ROAD_LOG(Error,TEXT("ROAD parry failed"));}
   Button(450);
  }
  // Drive every remapped action via controller input, including placement.
@@ -551,20 +582,7 @@ void FRoadGame::Test(){
   if(Trial||Sheet.Style()!=0||Sheet.Items.Num()!=7||Sheet.Action(0)!=0||!Servants.IsEmpty()){
    ROAD_LOG(Error,TEXT("ROAD restore failed"));
   }
-  for(int I=1;I<=6;I++){
-   TrialBuild(3,I==3?2:I==5?4:0);
-   auto& P=Units[0];Sheet.Kit[0].Sigil=Sheet.Kit[1].Sigil=I;
-   P.Skill=0;P.Start(Lunge,.5f);P.Charge=1;
-   if(I==5)P.Skill=-1;
-   Units[1].Slow=2;
-   if(I==2)OnParry();
-   if(I==6)Stacks=2;
-   RuneHit(1,true);
-   if((I==1&&Ripples.IsEmpty())||(I==3&&Units[1].Slow>0)||(I==4&&EchoKey!=0)||(I==5&&VolleyLeft<=0)||(I==6&&Frenzy<=0)){
-    ROAD_LOG(Error,TEXT("ROAD sigil %d failed"),I);
-   }
-  }
-  Button(450);
+  CheckChain();
   ROAD_LOG(Display,TEXT("ROAD matrix done"));
  }
  if(Frame>=5108){ROAD_LOG(Display,TEXT("ROAD proof complete"));FPlatformMisc::RequestExit(false);}

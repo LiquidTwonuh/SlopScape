@@ -13,7 +13,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("LegendProof"))){
   if(!Valid){++Errors;ROAD_LOG(Error,TEXT("ROAD legend failed %d %s"),Frame,Why);}
  };
  auto Item=[&](int Style){
-  Workshop Forge;Forge.Rarity=3;Forge.Level=77;Forge.Affix=Style%4+1;Forge.Sigil=1+Style%6;
+  Workshop Forge;Forge.Rarity=3;Forge.Level=77;Forge.Affix=Style%4+1;
   return Forge.MakeGear(5,5,Style);
  };
  if(Frame==5){
@@ -26,8 +26,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("LegendProof"))){
     Forge.Family=Family;Forge.Rarity=3;
     Gear G=Forge.MakeGear(L.Slot,4,L.Style<0?3:L.Style);
     Check(G.Legend()==&L&&G.Relic==L.Id&&G.Title()==L.Name&&*L.Short&&*L.Perk,TEXT("forge and display"));
-    G.Sigil=5;G.Affix=3;G.Power+=27;
-    Check(G.Title()==L.Name,TEXT("inscription keeps identity"));
+    G.Affix=3;G.Power+=27;
+    Check(G.Title()==L.Name,TEXT("reforging keeps identity"));
     G.Quality=2;
     Check(!G.Legend(),TEXT("inactive below legendary"));
    }

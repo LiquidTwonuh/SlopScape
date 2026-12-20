@@ -212,9 +212,11 @@ UProceduralMeshComponent* MakeAsh(Unit& Owner,AMillMode* Host){
  return Hull.Mount(Owner,Host,Hot);
 }
 
+#include "FrostBlade.inl"
+
 // Only the exposed cores change temperature. Keep the main mesh and its
 // collision, bounds and sockets intact while the emissive layer flickers.
-void PulseRelic(UProceduralMeshComponent* Relic,bool IsStaff,float Seconds){
+void PulseRelic(UProceduralMeshComponent* Relic,bool IsStaff,float Seconds,bool Frozen=false){
  if(!Relic||!Relic->IsVisible())return;
  const FProcMeshSection* Core=Relic->GetProcMeshSection(1);
  if(!Core)return;
@@ -226,7 +228,10 @@ void PulseRelic(UProceduralMeshComponent* Relic,bool IsStaff,float Seconds){
   const float T=Seconds*4.8f-float(At.Z)*(IsStaff?.037f:.092f);
   const float Heat=Sat(.67f+.24f*S(T)+.09f*S(3.9f*T+1.6f));
   Positions.Add(At);
-  Colors.Emplace(255,uint8(125+Heat*130),uint8(15+Heat*(IsStaff?220:146)),255);
+  if(Frozen){
+   const float Gleam=Sat(.54f+.35f*S(Seconds*3.1f-At.Z*.09f)+.1f*C(At.Y*1.4+T));
+   Colors.Emplace(uint8(9+Gleam*120),uint8(144+Gleam*111),255,255);
+  }else Colors.Emplace(255,uint8(125+Heat*130),uint8(15+Heat*(IsStaff?220:146)),255);
  }
  Relic->UpdateMeshSection(1,Positions,{}, {},Colors,{});
 }

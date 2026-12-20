@@ -9,7 +9,7 @@ constexpr const TCHAR* MageRanks[]={
 constexpr const TCHAR* MagePieces[]={TEXT("Hat"),TEXT("Mantle"),TEXT("Robe"),TEXT("Gloves"),TEXT("Boots")};
 constexpr const TCHAR* RangerPieces[]={TEXT("Hood"),TEXT("Shoulderguards"),TEXT("Jerkin"),TEXT("Bracers"),TEXT("Treads")};
 // The order is Hero::Mod's four real affixes. Store words, never rolled
-// titles, so etching, inscription, old bags and merchant offers all agree.
+// titles, so etching, old bags and merchant offers all agree.
 struct Epithet {const TCHAR* Before; const TCHAR* After;};
 constexpr Epithet Names[][5]={
  {{TEXT(""),TEXT("")},{TEXT("Keen "),TEXT("")},{TEXT(""),TEXT(" of Reprise")},{TEXT("Swift "),TEXT("")},{TEXT("Leeching "),TEXT("")}},
@@ -37,10 +37,9 @@ FString Gear::BaseTitle()const{
 }
 FString Gear::Title()const{
  if(const auto* Named=Legend())return Named->Name;
- if(Quality>=3||(!Sigil&&!Affix))return BaseTitle();
+ if(Quality>=3||!Affix)return BaseTitle();
  const auto& Words=Names[Quality][Affix];
  FString Result=Smithed?TEXT("Forged "):TEXT("");
- if(Sigil){Result+=RuneNames[Sigil];Result+=TEXT(" ");}
  Result+=Words.Before;
  Result+=BaseTitle();
  Result+=Words.After;
@@ -75,9 +74,7 @@ Gear Gear::Roll(int LevelNow,bool Rare,int Hunt,int WeaponStyle,FRandomStream& D
  G.Quality=Rare?(Pick<.3?3:2):(Pick<.023?3:(Pick<.14?2:(Pick<.45?1:0)));
  G.Power=(G.Slot==5?3+LevelNow:1+LevelNow/3)+2*G.Quality;
  G.Affix=Dice.RandRange(1,4);
- if(G.Quality>=2)G.Sigil=Dice.RandRange(1,6);
  if(Hunt>=0){
-  G.Sigil=1+Hunt%6;
   G.Power+=2*(FMath::Max(2,G.Quality)-G.Quality)+Hunt/3+Hunt%3+1;
   G.Quality=FMath::Max(2,G.Quality);
  }

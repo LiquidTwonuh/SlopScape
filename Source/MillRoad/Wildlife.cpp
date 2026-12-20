@@ -221,7 +221,7 @@ void FRoadGame::WildStep(int I,float D){
  }
  const bool Live=!Units[0].Dead()&&!AtSea;
  if(Prey){
-  const bool Flee=U.Aggro||(Live&&Gap<(Bird?515:955)*Habitat.Alert&&Visible(Pos+Up*U.AimHeight(),Player+Up*90));
+  const bool Flee=U.Aggro||(Live&&Gap<AlertReach(U,(Bird?515:955)*Habitat.Alert)&&Visible(Pos+Up*U.AimHeight(),Player+Up*90));
   // Unthreatened birds make occasional calls and cross the player's view
   // on their own. Decide only at the end of a perch, never per frame.
   const bool FlyBy=HomeRegion&&Bird&&Live&&!Flee&&U.Variant==1&&U.PathTime<=0&&U.Decision<=0&&WildRand.FRand()<Habitat.Takeoff;
@@ -249,7 +249,8 @@ void FRoadGame::WildStep(int I,float D){
   }
  }else{
   if(!Live||Gap>2050||V::DistSquared2D(Pos,U.Home)>2450.*2450.)U.Aggro=false;
-  else if(!U.Aggro&&Gap<(Bear?570:460)&&Visible(Pos+Up*U.AimHeight(),Player+Up*94)){
+  else if(!U.Aggro&&Gap<AlertReach(U,Bear?570.f:460.f)&&Visible(Pos+Up*U.AimHeight(),Player+Up*94)){
+   RevealDagger(true);
    U.Aggro=true;U.CD=Bear?.62f:.2f;U.PathTime=0;
    if(Bear)Call(4);
   }

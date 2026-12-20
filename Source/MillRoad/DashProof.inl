@@ -66,7 +66,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("DashProof"))){
  if(T==0){
   TrialBuild(0,Family);Sandbox.Freeze=Sandbox.Immortal=true;
   Sheet.Nodes[Family]=0;Sheet.Order[Family][9]=Art;
-  for(auto& Item:Sheet.Kit){Item.Sigil=0;Item.Affix=3;Item.Quality=2;}
+  for(auto& Item:Sheet.Kit){Item.Affix=3;Item.Quality=2;}
   Move(0,1,135);Start=Units[0].Feet();Furthest=0;
   Place(1,Ground(Start+Axis*Range+(N==3?Dir(225)*55:V::ZeroVector)));
   TestHits=0;

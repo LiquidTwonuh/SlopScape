@@ -1,5 +1,5 @@
  // Hester is independent of the seven regional contract lists.
- static constexpr int LastMasterPage=Road::Smithy+1;
+ static constexpr int LastMasterPage=Road::Training+1;
  Road::Unit ReefMaster,AshMaster;
  struct FReefConversation {
   FTransform Eye,Head;

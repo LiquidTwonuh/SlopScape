@@ -26,6 +26,7 @@ const TCHAR* const QualityNames[]={TEXT("Low"),TEXT("Medium"),TEXT("High"),TEXT(
 FString N(int Value){return FString::FromInt(Value);}
 constexpr float VesselOffset(int I){return I?393.f:-393.f;}
 #include "VitalsGlass.inl"
+#include "FrostWeaponIcon.inl"
 }
 void FRoadGame::Display(AMillHUD* H){
  int X,Y;PC->GetViewportSize(X,Y);
@@ -74,8 +75,7 @@ void FRoadGame::Display(AMillHUD* H){
   const FString Name=G.Title();
   const auto Font=Typeface(Size,true);
   if(TextMetrics->Measure(Name,Font).X>Width*K){
-   int Split=Name.Find(TEXT(" of "),ESearchCase::CaseSensitive);
-   if(Split<0&&G.Sigil&&G.Quality<3)Split=Name.Find(TEXT(" "));
+   const int Split=Name.Find(TEXT(" of "),ESearchCase::CaseSensitive);
    if(Split>0){
     Label(Name.Left(Split),A,B-Gap*.5f,Size,Tone,0,true,Width);
     Label(Name.Mid(Split+1),A,B+Gap*.5f,Size,Tone,0,true,Width);
@@ -158,7 +158,28 @@ void FRoadGame::Display(AMillHUD* H){
   auto* PageArt=Column>=10?Host->BranchArtbook.Get():Host->Art.Get();
   if(PageArt)H->DrawTexture(PageArt,A*K,B*K,Width*K,Width*K,UV.Min.X,UV.Min.Y,UV.GetSize().X,UV.GetSize().Y);
  };
-  auto LookTile=[&](int RowId,int Index,float A,float B,float Radius){
+ // Use the same emblem and edge color on the sword page, action bar and HUD.
+ auto SwordHue=[](bool Frost){return Ink(Frost?"8edbff":"ffab65");};
+ auto SwordCooldown=[&](const StaffArt& Move){
+  return Move.Delay*FMath::Max(.35f,1-Sheet.Mod(2)-.05f*Sheet.Perk(1));
+ };
+ auto SwordTile=[&](bool Frost,int Index,float A,float B,float Width){
+  constexpr int Frames[2][3][2]={
+   {{2,5},{0,12},{0,9}},   // burning ground, bell, execution sweep
+   {{2,1},{2,16},{2,15}}   // ice lance, ice prison, fractured glass
+  };
+  const auto& Cell=Frames[int(Frost)][Index];
+  Tile(Cell[0],Cell[1],A,B,Width);
+  const Col BladeTint=SwordHue(Frost);
+  Box(A,B,Width,Width,Fade(BladeTint,.08f));
+  for(float Side:{0.f,1.f}){
+   const float Corner=A+Width*Side;
+   Line(Corner,B,Corner+(1-2*Side)*Width*.27f,B,BladeTint,2);
+   Line(Corner,B,Corner,B+Width*.27f,BladeTint,2);
+  }
+  Line(A,B+Width,A+Width,B+Width,BladeTint,2);
+ };
+ auto LookTile=[&](int RowId,int Index,float A,float B,float Radius){
    if(Host->LookArt)H->DrawTexture(Host->LookArt,(A-Radius)*K,(B-Radius)*K,
     Radius*2*K,Radius*2*K,Index/5.f,RowId/14.f,.2f,1.f/14);
   };
@@ -171,7 +192,8 @@ void FRoadGame::Display(AMillHUD* H){
   Box(A-R,B-R,2*R,2*R,Fade(Glaze,Identity?.16f:.075f));
   Line(A-R,B+R,A+R,B+R,Tint,2);
   auto* RelicIcon=G.Relic==LegendId::SloppyToppy?Host->StaffIcon.Get():G.Relic==LegendId::Assbringer?Host->AshIcon.Get():nullptr;
-  if(RelicIcon)H->DrawTexture(RelicIcon,(A-R)*K,(B-R)*K,2*R*K,2*R*K,0,0,1,1);
+  if(G.Relic==LegendId::Frostborn)DrawFrostIcon(H,A,B,R,K);
+  else if(RelicIcon)H->DrawTexture(RelicIcon,(A-R)*K,(B-R)*K,2*R*K,2*R*K,0,0,1,1);
   else if(G.Look()&&Host->LookArt)LookTile(G.Look()-1,G.Slot,A,B,R);
   else if(Host->ArmorArt)H->DrawTexture(Host->ArmorArt,(A-R)*K,(B-R)*K,R*2*K,R*2*K,Column/12.f,G.Tier/7.f,1.f/12,1.f/7);
   if(Identity){
@@ -209,6 +231,11 @@ void FRoadGame::Display(AMillHUD* H){
   FVector2D A,B;
   for(int I=0;I<48;I++)if(Project(Center+Dir(I*7.5)*Radius,A)&&Project(Center+Dir((I+1)*7.5)*Radius,B))Line(A.X,A.Y,B.X,B.Y,Tint,2.6);
  };
+#include "TrainingMeter.inl"
+ if(Menu==Training){
+#include "TrainingUI.inl"
+  return;
+ }
  if(Menu==Play&&!Flying){
   auto FitKey=[&](FString Str,float Width,float Size){
    const auto Font=FCoreStyle::GetDefaultFontStyle(TEXT("Bold"),FMath::Max(8.f,Size*K*.762f));
@@ -236,21 +263,28 @@ void FRoadGame::Display(AMillHUD* H){
    Gem(Pin.X-77,Pin.Y,4,Gold,1);Gem(Pin.X+77,Pin.Y,4,Gold,1);
    Label(StoreNames[Rm.Role],Pin.X,Pin.Y,16,Ivory,1,true);
   }
+  bool TargetBanner=false;
   for(int I=1;I<Units.Num();I++){
    auto& E=Units[I];if(E.Dead())continue;
-   if(E.Wild()&&!E.Aggro&&Locked!=I&&E.HP>=E.Max)continue;
-   float Gap=V::Dist(E.Feet(),P.Feet());if(Gap>1850)continue;
+   const bool PracticeTarget=E.Dummy>=0;
+   if(!PracticeTarget&&E.Wild()&&!E.Aggro&&Locked!=I&&E.HP>=E.Max)continue;
+   const float Gap=V::Dist(E.Feet(),P.Feet());
+   if(Gap>(PracticeTarget&&(ShowPractice||Locked==I)?3600.f:1850.f))continue;
    FVector2D Pt;
-   V Head=E.Feet()+Up*(E.Wild()?E.AimHeight()*2+52:E.Wolf()?161:217*E.Size());
+   V Head=E.Feet()+Up*(PracticeTarget?222:E.Wild()?E.AimHeight()*2+52:E.Wolf()?161:217*E.Size());
    if(!Project(Head,Pt)||!Visible(Host->Eye->GetActorLocation(),Head))continue;
-   const bool NamedBoss=E.Boss()||E.Hunt>=0;
+   const bool NamedBoss=!PracticeTarget&&(E.Boss()||E.Hunt>=0);
    if(!NamedBoss){
-    bool Rare=E.SiteId>=0&&Sites[E.SiteId].Kind==10;
-    if(Gap>950&&Locked!=I&&!E.Aggro&&E.HP>=E.Max&&!Rare){
+    bool Rare=!PracticeTarget&&E.SiteId>=0&&Sites[E.SiteId].Kind==10;
+    if(!PracticeTarget&&Gap>950&&Locked!=I&&!E.Aggro&&E.HP>=E.Max&&!Rare){
      Gem(Pt.X,Pt.Y,4,Fade(Ruby,.74),2);continue;
     }
     // Keep a nearby enemy's label off the helm when it ducks behind the player.
     if(InView&&FMath::Abs(Crown.X-Pt.X)<145&&Pt.Y>Crown.Y-19&&Pt.Y<Sole.Y+12)Pt.Y=Crown.Y-20;
+    if(PracticeTarget){
+     if(Pt.X<0||Pt.X>SX||Pt.Y<0||Pt.Y>SY-118)continue;
+     Pt.X=FMath::Clamp(Pt.X,96.,double(SX)-96.);
+    }
     for(int Pass=0;Pass<6;Pass++){
      bool Conflict=false;
      for(auto Other:Captions)if(FMath::Abs(Other.X-Pt.X)<192&&FMath::Abs(Other.Y-Pt.Y)<47){Conflict=true;break;}
@@ -259,17 +293,29 @@ void FRoadGame::Display(AMillHUD* H){
     }
     Captions.Add(Pt);
    }
+   if(PracticeTarget){
+    const float A=Pt.X-91,B=Pt.Y-27;
+    Box(A,B,182,44,Fade(Deep,.84f));
+    Label(E.Name()+TEXT("   /   Lv ")+N(E.Level),Pt.X,B+11,14,Locked==I?Gold:Ivory,1,true,170);
+    Box(A+4,B+22,174,18,Ink("351d1c"));
+    Box(A+4,B+22,174*Sat(E.HP/FMath::Max(1.f,E.Max)),18,Ink("9b3631"));
+    Label(N(FMath::CeilToInt(E.HP))+TEXT(" / ")+N(FMath::CeilToInt(E.Max)),Pt.X,B+31,14,Ivory,1,true,166);
+    if(Locked==I){Line(A,B,A+182,B,Gold,2);Gem(Pt.X,Pt.Y+30,7,Gold,2);}
+    continue;
+   }
    if(E.Mode==Strike&&!E.Hit){
     Ring(E.Feet()+Dir(E.Yaw)*(E.Boss()?220:86),E.Boss()?212:93,Fade(Ink("ff673e"),.8));
     Meter(Pt.X-60,Pt.Y+12,120,7,E.Clock/E.Impact,Gold);
    }
-   if(NamedBoss){Pt=FVector2D(M,78);Panel(M-291,30,582,70);}
+   if(NamedBoss){TargetBanner=true;Pt=FVector2D(M,78);Panel(M-291,30,582,70);}
    float R=NamedBoss?261:76;
    Meter(Pt.X-R,Pt.Y,R*2,10,E.HP/E.Max,Ruby);
    Label(E.Name()+TEXT("   ")+N(E.Level),Pt.X,Pt.Y-15,NamedBoss?22:16,Locked==I?Gold:Ivory,1,true);
    if(Locked==I)Gem(Pt.X,Pt.Y+54,10,Gold,2.6);
   }
-  if(Locked>0&&Units.IsValidIndex(Locked)&&!Units[Locked].Boss()&&Units[Locked].Hunt<0){
+  if(Locked>0&&Units.IsValidIndex(Locked)&&!Units[Locked].Boss()&&Units[Locked].Hunt<0&&
+     !(ShowPractice&&Units[Locked].Dummy>=0)){
+   TargetBanner=true;
    const auto& Foe=Units[Locked];
    Box(M-175,30,350,58,Fade(Deep,.8));
    Label(Foe.Name()+TEXT("     /     ")+N(FMath::RoundToInt(V::Dist(P.Feet(),Foe.Feet())*.01))+TEXT(" m"),M,50,18,Gold,1,true);
@@ -291,6 +337,7 @@ void FRoadGame::Display(AMillHUD* H){
    if(!A.Label.IsEmpty()&&Project(A.P,Pt))Label(A.Label,Pt.X,Pt.Y,A.Radius,Fade(A.Tint,Sat(A.Life*5)),1,true);
   }
 #include "GroundTags.inl"
+  if(ShowPractice&&!AtSea&&!CampActive())DrawPractice(TargetBanner?(ToastTime>0?198.f:109.f):28.f);
   if(Prime>=0){
    int Code=Style*10+ArtBase(Style,Sheet.Action(Prime));
    float Radius=Code==26?430:Code==61?372:(Code==20||Code==45)?350:(Code==64||Code==62||Code==67)?500:94;
@@ -320,7 +367,8 @@ void FRoadGame::Display(AMillHUD* H){
     Line(M+C(A)*R,VCenter+S(A)*R,M+C(A)*(R+10),VCenter+S(A)*(R+10),Fade(Impulse>12?Gold:Ivory,Opacity),2.6);
    }
   }
-  if(Prime>=0||Guiding()||Style==4||Sheet.Mage()){
+  const bool AimVault=VaultAiming();
+  if(Prime>=0||Guiding()||AimVault||Style==4||Sheet.Mage()){
    for(int I=0;I<4;I++){float A=I*PI*.5;Line(M+C(A)*4,VCenter+S(A)*4,M+C(A)*12,VCenter+S(A)*12,Ivory,2);}
   }
 #include "XPFeed.inl"
@@ -350,10 +398,12 @@ void FRoadGame::Display(AMillHUD* H){
    const FString AuraKey=KeyText(11);
    const float Cap=FMath::Clamp(10.f+AuraKey.Len()*7.f,31.f,85.f);
    Box(33,115,Cap,23,Lit?Hue:Bronze);Box(34,116,Cap-2,21,Coal);
-   Label(AuraKey,33+Cap*.5f,126,AuraKey.Len()>6?11:13,Ivory,1,true);
-   Label(Spirit.Name,41+Cap,126,Cap>60?13:15,Hue,0,true);
-   Label(Lit?TEXT("ACTIVE"):Mana<10?TEXT("10 MP"):Style==5?TEXT("SUMMON"):TEXT("AURA"),
-    272,126,11,Lit?Leaf:Mana<10?Ruby:Hue,2,true);
+   Label(AuraKey,33+Cap*.5f,126,AuraKey.Len()>6?11:13,Ivory,1,true,Cap-4);
+   Label(Spirit.Name,41+Cap,126,Cap>60?13:15,Hue,0,true,151-Cap);
+   const FString Status=Lit&&Style==3?
+    FString::Printf(TEXT("%.0f m / %.1f m"),StealthReach*.01f,SneakReach*.01f):
+    FString(Lit?TEXT("ACTIVE"):Mana<10?TEXT("10 MP"):Style==5?TEXT("SUMMON"):TEXT("UNIQUE"));
+   Label(Status,272,126,11,Lit?Leaf:Mana<10?Ruby:Hue,2,true,76);
    if(Lit)Line(28,140,278,140,Fade(Hue,.75f+.2f*S(AuraAge*4)),2);
    if(Style==5){
     int RowY=156;
@@ -451,30 +501,34 @@ void FRoadGame::Display(AMillHUD* H){
   Label(Sheet.Level==99?FString(TEXT("MAX LEVEL")):N(Sheet.XP)+TEXT("  /  ")+N(Sheet.Need())+TEXT(" XP"),M,Bottom-14,12,Ivory,1,true);
   for(int I=0;I<10;I++){
    int Key=Sheet.Action(I);
-   bool Echo=EchoKey==Key&&EchoLeft>0;
-   bool Whirl=Style==0&&Key==1&&!Sheet.MonkStaff();
+   const int BladeMove=Sheet.SwordIndex(I);
+   const StaffArt* BladeArt=BladeMove<0?nullptr:&SwordArt(Sheet.FrostBlade(),BladeMove);
+   bool Whirl=!BladeArt&&Style==0&&Key==1&&!Sheet.MonkStaff();
    bool Channeling=Whirl&&P.Mode==Strike&&P.Skill==1&&SpinExit<0;
    float Wait=Style==2&&Key<=2?FMath::Max(Cool[I],BoltLock):Cool[I];
-   bool Ready=Channeling||Echo||(Mana>=Sheet.Cost(Key)&&Wait<=0);
-   bool Live=Prime==I||Echo||Channeling||(Guiding()&&TravelAim.Slot==I);
+   const bool Recast=AimVault&&I==0;
+   bool Ready=Recast||Channeling||(Mana>=(BladeArt?BladeArt->Cost:Sheet.Cost(Key))&&Wait<=0);
+   bool Live=Recast||Prime==I||Channeling||(Guiding()&&TravelAim.Slot==I);
    const float A=BarLeft+Reveal+I*PitchX,B=BarY+Reveal;
-   const bool Learned=SkillReady(Sheet.EquippedFamily(),Key);
+   const bool Learned=BladeArt||SkillReady(Sheet.EquippedFamily(),Key);
    const FString KeyCap=KeyText(I);
    const float CapSize=KeyCap.Len()>4?11.f:15.f;
    const float CapY=B+TileSide+7;
    // Identical brackets for a single digit, chord, mouse key or locked
    // art. Telegraph the held slot in place, without shifting the row.
    Box(A,CapY,TileSide,19,Fade(Deep,Live?.95f:.74f));
-   Box(A,CapY,TileSide,Live?2.f:1.f,Live?Leaf:Bronze);
-   Label(FitKey(KeyCap,TileSide-4,CapSize),A+TileSide*.5f,CapY+10,CapSize,Live?Leaf:Learned?Ivory:Dim,1,true,TileSide-4);
+   const Col CapTint=Live?Leaf:BladeArt?SwordHue(Sheet.FrostBlade()):Learned?Ivory:Dim;
+   Box(A,CapY,TileSide,Live||BladeArt?2.f:1.f,Live||BladeArt?CapTint:Bronze);
+   Label(FitKey(KeyCap,TileSide-4,CapSize),A+TileSide*.5f,CapY+10,CapSize,CapTint,1,true,TileSide-4);
    // Cut brass on the lit edge, recessed gunmetal on the lower lip.
    // Keep primed and channeled abilities bright around the whole frame.
-   const Col Rim=Live?Leaf:Ready?Ink("e4b776"):Bronze;
+   const Col Rim=Live||BladeArt?CapTint:Ready?Ink("e4b776"):Bronze;
    Box(A-1,B-1,60,60,Live?Ivory:Deep);
    Box(A,B,58,58,Live?Leaf:Ready?Ink("966b45"):Ink("483835"));
    Box(A,B,58,1.6f,Rim);
    Box(A,B+1,1.5f,54,Rim);
-   Tile(Sheet.MonkStaff()?7:Style,Key,A+2,B+2,54);
+   if(BladeArt)SwordTile(Sheet.FrostBlade(),BladeMove,A+2,B+2,54);
+   else Tile(Sheet.MonkStaff()?7:Style,Key,A+2,B+2,54);
    if(Live){
     const float Pulse=.5f+.5f*S(Time*8);
     Line(A+9,B+58,A+49,B+58,Fade(Ivory,.56f+.44f*Pulse),2.f);
@@ -488,7 +542,7 @@ void FRoadGame::Display(AMillHUD* H){
    if(!Ready){
     Box(A+2,B+2,54,54,Fade(Deep,.46));
     if(Wait>0){
-     const float Span=IsBlink(Style,Key)?Blink.Interval:Sheet.Delay(Key);
+     const float Span=BladeArt?SwordCooldown(*BladeArt):IsBlink(Style,Key)?Blink.Interval:Sheet.Delay(Key);
      float Fill=Sat(Wait/FMath::Max(.001f,Span));
      Box(A+2,B+2,54,54*Fill,Fade(Deep,.74));
      Line(A+2,B+2+54*Fill,A+56,B+2+54*Fill,Gold);
@@ -497,20 +551,16 @@ void FRoadGame::Display(AMillHUD* H){
    }
    if(Whirl){Box(A+2,B+2,54,14,Fade(Deep,.88));Label(Channeling?TEXT("-16/s"):TEXT("HOLD"),A+29,B+9,11,Channeling?Leaf:Gold,1,true);}
    if(IsBlink(Style,Key))BlinkMeter(A+29,B+2);
-   if(Echo){
-    Box(A+5,B+32,48,16,Fade(Deep,.9f));
-    Label(TEXT("FREE"),A+29,B+40,12,Leaf,1,true);
-   }
   }
   }
 #include "VitalsUI.inl"
-  if(Chain>=2||Frenzy>0||VolleyLeft>0||EchoLeft>0||Brand>0||BellLeft>0||Counter>0){
-   FString Buff=Frenzy>0?TEXT("Bloodrush"):EchoLeft>0?TEXT("Nightstride"):VolleyLeft>0?TEXT("Hawkeye"):BellLeft>0?TEXT("Kingsguard"):Brand>0?TEXT("Spellblade"):Counter>0?TEXT("Counter"):TEXT("Chain");
+  if(Chain>=2||Frenzy>0||Brand>0||Counter>0){
+   FString Buff=Frenzy>0?TEXT("Haste"):Brand>0?TEXT("Spellblade"):Counter>0?TEXT("Counter"):TEXT("Chain");
    Box(M-624,Bottom-104,225,33,Fade(Deep,.82));
    Label(Buff,M-609,Bottom-88,16,Gold,0,true);
    if(Chain>=2)Label(TEXT("x ")+N(Chain),M-416,Bottom-88,19,Ivory,2,true);
   }
-  if(Guiding()){
+  if(AimVault||Guiding()){
 #include "TravelAimUI.inl"
   }else if((!Hint.IsEmpty()&&(Video.ExploreHints||Working>=0||AtSea||CampActive()))||Prime>=0){
    Box(M-302,Bottom-75,604,41,Fade(Deep,.91));
@@ -615,7 +665,6 @@ void FRoadGame::Display(AMillHUD* H){
     LookTile(Looks[J]-1,J,A,B,38);
    }else ItemArt(G,A,B,39,Over?Gold:Ink(Palette[G.Quality]));
    Label(J==5?Slots[J]:G.TypeName(),A,B+58,15,Over?Gold:Ivory,1,true,137);
-   if(G.Sigil)Gem(A+31,B-31,7,Ink(RuneColors[G.Sigil]),3);
    if(!Wardrobe&&J<5&&Looks[J]){
     Box(A-39,B+21,78,18,Fade(Deep,.93f));
     Label(TEXT("Wardrobe"),A,B+30,12,Gold,1,true,75);
@@ -640,20 +689,14 @@ void FRoadGame::Display(AMillHUD* H){
    if(WornPower){
     Label(G.Title()+TEXT("  /  ")+G.BaseTitle(),F+280,Y0+615,17,Ink(Palette[G.Quality]),1,true,458);
     LegendText(WornPower->Perk,F+280,Y0+657,458,14,1);
-   }else Label(G.Title(),F+280,Y0+625,20,Ink(Palette[G.Quality]),1,true,458);
+   }else Label(G.Title(),F+280,Y0+632,20,Ink(Palette[G.Quality]),1,true,458);
    FString Summary=FString::Printf(TEXT("%s  ·  Lv %d  ·  %d %s"),Grades[G.Quality],G.Level,G.Power,G.Slot==5?TEXT("damage"):TEXT("armor"));
    if(G.Affix)Summary+=TEXT("  ·  ")+G.BonusText();
-   Label(Summary,F+280,Y0+(WornPower?634:648),15,Ivory,1,false,460);
-   const float TipY=Y0+(WornPower?681:670);
-   if(G.Sigil){
-    const FString State=Sheet.Active(G.Sigil)?TEXT("Active"):TEXT("1/2");
-    Label(FString(RuneNames[G.Sigil])+TEXT("  ")+State+TEXT("  ·  ")+RuneTips[G.Sigil],F+280,TipY,14,Ink(RuneColors[G.Sigil]),1,false,458);
-   }else if(Inspected<5&&Looks[Inspected])Label(TEXT("Appearance set in Wardrobe"),F+280,TipY,14,Dim,1);
+   Label(Summary,F+280,Y0+(WornPower?634:656),15,Ivory,1,false,460);
+   if(Inspected<5&&Looks[Inspected])Label(TEXT("Appearance set in Wardrobe"),F+280,Y0+679,14,Dim,1);
   }else{
    Label(N(Sheet.Damage())+TEXT("  Damage        ")+N(Sheet.Armor())+TEXT("  Armor        ")+N(Sheet.HP())+TEXT("  Life"),F+280,Y0+636,19,Ivory,1,true);
-   FString Runes;
-   for(int I=1;I<=6;I++)if(Sheet.SigilPoints(I))Runes+=FString(RuneNames[I])+TEXT(" ")+N(FMath::Min(Sheet.SigilPoints(I),2))+TEXT("/2   ");
-   Label(Runes.IsEmpty()?FString(TEXT("Hover worn gear to inspect it")):Runes,F+280,Y0+667,14,Gold,1,false,452);
+   Label(TEXT("Hover worn gear to inspect it"),F+280,Y0+667,14,Gold,1,false,452);
   }
   Btn(8,TEXT("Character    C"),F+47,Y0+693,145,43,false,16);
   Btn(7000,Wardrobe?TEXT("Backpack"):TEXT("Wardrobe"),F+201,Y0+693,158,43,true,18);
@@ -715,22 +758,15 @@ void FRoadGame::Display(AMillHUD* H){
     const auto* Power=Proposed?NewPower:WasPower;
     const FString Value=N(GearItem.Power)+(G.Slot==5?TEXT(" weapon damage"):TEXT(" armor"));
     if(Power){
-     Label(Power->Name,A+13,B+41,19,Rarity,0,true,314);
-     Label(GearItem.BaseTitle()+TEXT("  ·  ")+Value,A+13,B+64,15,Ivory,0,true,314);
-     Box(A+2,B+118,337,45,Fade(Rarity,.09f));
-     LegendText(Power->Perk,A+13,B+140,314,15);
+     Label(Power->Name,A+13,B+43,19,Rarity,0,true,314);
+     Label(GearItem.BaseTitle()+TEXT("  ·  ")+Value,A+13,B+68,15,Ivory,0,true,314);
+     Box(A+2,B+110,337,53,Fade(Rarity,.09f));
+     LegendText(Power->Perk,A+13,B+136,314,15);
     }else{
-     GearTitle(GearItem,A+13,B+49,314,19,21,Rarity);
-     Label(Value,A+13,B+82,16,Ivory,0,true,314);
+     GearTitle(GearItem,A+13,B+54,314,19,21,Rarity);
+     Label(Value,A+13,B+91,16,Ivory,0,true,314);
     }
-    if(GearItem.Affix)Label(GearItem.BonusText(),A+13,B+(Power?84:105),15,Leaf,0,false,312);
-    if(GearItem.Sigil){
-     const int Points=(Proposed?After:Sheet).SigilPoints(GearItem.Sigil);
-     const Col RuneTint=Ink(RuneColors[GearItem.Sigil]);
-     const float SigilY=B+(Power?104:128);
-     Label(FString(RuneNames[GearItem.Sigil])+(GearItem.Quality==3?TEXT("   +2"):TEXT("   +1")),A+13,SigilY,15,RuneTint,0,true,160);
-     Label(Points<2?TEXT("1 / 2"):Proposed?TEXT("Active if worn"):TEXT("Active"),A+326,SigilY,14,Points<2?Dim:Leaf,2,true,142);
-    }
+    if(GearItem.Affix)Label(GearItem.BonusText(),A+13,B+(Power?92:117),15,Leaf,0,false,312);
    };
    Card(Old,Q+61,false);Card(G,Q+416,true);
    auto Delta=[&](float A,const TCHAR* Stat,int Was,int Now){
@@ -740,7 +776,6 @@ void FRoadGame::Display(AMillHUD* H){
    Delta(Q+231,TEXT("Damage"),Sheet.Damage(),After.Damage());
    Delta(Q+587,TEXT("Armor"),Sheet.Armor(),After.Armor());
    FString Trade;
-   for(int I=1;I<7;I++)if(Sheet.Active(I)!=After.Active(I))Trade+=FString(After.Active(I)?TEXT("Gain "):TEXT("Lose "))+RuneNames[I]+TEXT("   ");
    for(int I=1;I<=4;I++){
     float Change=(After.Mod(I)-Sheet.Mod(I))*100;
     if(FMath::Abs(Change)>.01)Trade+=FString::Printf(TEXT("%+.1f%% %s   "),Change,Affixes[I]);

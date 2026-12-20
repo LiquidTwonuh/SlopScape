@@ -73,7 +73,8 @@ void FRoadGame::WeaponGlow(const Road::Unit& Holder,FVector Viewer,float Seconds
  // Special weapons hide the original socket mesh. Use the visible child,
  // including its moving grip offset, in gameplay and in the live portrait.
  const USceneComponent* Source=Sheet.MonkStaff()?static_cast<const USceneComponent*>(Holder.MonkMesh):
-  Sheet.AshBlade()?static_cast<const USceneComponent*>(Holder.AshMesh):static_cast<const USceneComponent*>(Holder.Weapon);
+  Sheet.AshBlade()?static_cast<const USceneComponent*>(Holder.AshMesh):
+  Sheet.FrostBlade()?static_cast<const USceneComponent*>(Holder.FrostMesh):static_cast<const USceneComponent*>(Holder.Weapon);
  if(!Relic||!Source||!Source->IsVisible()||Holder.Dead()||
    (!Portrait&&(Flying||AtSea||Holder.Body->IsHidden()))){
   if(RelicLayer&&RelicLayer->GetNumSections())RelicLayer->ClearAllMeshSections();

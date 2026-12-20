@@ -63,7 +63,7 @@ void FRoadGame::Travel(int Index,bool ByShip){
  }
  if(!Trial&&Menu==Chart){
   if(RaidSite>=0||Units[0].Dead()){SetPage(Play);Notice(TEXT("Cannot travel yet"));return;}
-  for(const auto& E:Units)if(E.Aggro&&!E.Dead()&&V::Dist(E.Feet(),Units[0].Feet())<1650){
+  for(const auto& E:Units)if(E.Dummy<0&&E.Aggro&&!E.Dead()&&V::Dist(E.Feet(),Units[0].Feet())<1650){
    SetPage(Play);Notice(TEXT("In combat"),TEXT("Lose your pursuers to travel"));return;
   }
  }

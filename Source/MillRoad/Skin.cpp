@@ -1,4 +1,6 @@
 #include "Road.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/Skeleton.h"
@@ -22,6 +24,7 @@ using MillHeroRig::CountBones;
 namespace {
 static_assert(CountBones==FRoadGame::CapeBoneCount);
 constexpr int CapeBone(int Row,int Col){return Row==0?20:21+(Row-1)*3+Col;}
+#include "StealthSkin.inl"
 
 // Map authored vertices directly onto a deformable mantle. Duplicate edge
 // vertices (piping, trim and lining) receive the same weights. Bind-space
@@ -293,6 +296,7 @@ void UMillMotion::ApplyPose(TArray<FTransform>&& Local){
 }
 
 void FRoadGame::WeaveHero(Unit& U){
+ VeilHero(U,false);
  if(&U==&Units[0])StopFall(U);
  int Shape=0;
  int Models[5];
@@ -341,6 +345,8 @@ void FRoadGame::StopFall(Unit& U){
 
 void FRoadGame::DriveHero(Unit& U){
  auto* Skin=U.Body->GetMesh();
+ VeilHero(U,&U==&Units[0]&&Aura==3&&Sheet.Style()==3&&!AtSea&&!Flying&&!U.Dead()&&
+          U.Mode!=Strike&&U.Mode!=Lunge&&U.Mode!=Channel);
  if(U.Dead()&& &U==&Units[0]){
   if(!ChaosFall){
    ChaosFall=true;

@@ -60,7 +60,7 @@
    if(!Price.IsEmpty())Price+=TEXT(" + ");
    Price+=N(Qty*Packs)+TEXT(" ")+MaterialName(Item,Qty*Packs);
   };
-  Ingredient(Wk.A,Wk.CostAt(RankNow));Ingredient(Wk.B,Wk.Qty);
+  Ingredient(Wk.A,Wk.Amount);Ingredient(Wk.B,Wk.Qty);
   if(LockedOrder){NextRank=FMath::Min(Wk.Rank,NextRank);Price=TEXT("Rank  ")+N(Wk.Rank);}
   else if(Price.IsEmpty()){
    switch(Wk.Op){
@@ -80,7 +80,6 @@
   if(Wk.XP>0)Label(TEXT("+")+N(Wk.XP*Packs)+TEXT(" XP"),EndX-211,B+15,13,Dim,2);
   FString EffectText=Wk.Effect;
   if(Wk.Op==GuildOp::Storm)EffectText=TEXT("+10% direct damage for ")+N(120+2*(RankNow-1))+TEXT(" seconds");
-  if(Wk.Op==GuildOp::Engrave)EffectText=TEXT("Apply the sigil. Costs drop at ranks 10 and 40.");
   if((Wk.Op==GuildOp::Survey||Wk.Op==GuildOp::Net)&&GuildGrace>0)
    EffectText=TEXT("Crew resting   /   ")+N(FMath::CeilToInt(GuildGrace))+TEXT(" s");
   Label(EffectText,A+14,B+37,14,Dim);
@@ -123,12 +122,15 @@
   Tip+=Sheet.Harvest[Here]?N(Sheet.Harvest[Here])+TEXT(" herbs    ·    ")+(Sheet.Garden[Here]?N(Sheet.Garden[Here])+TEXT("s left"):FString(TEXT("Ripe"))):FString(TEXT("Empty bed"));
  }else if(JobId==12){
   const auto& Worn=Sheet.Kit[GuildSlot];
-  Label(Worn.Title(),Folio,T+410,17,Ink(Palette[Worn.Quality]),0,true,EndX-Folio);
-  Btn(4032,Slots[GuildSlot],Folio,T+432,184,38,false,15);
-  Btn(4033,RuneNames[GuildRune],Folio+192,T+432,188,38,false,15);
-  const int Mark=Worn.Sigil;
-  Label(Mark?FString(TEXT("Now  "))+RuneNames[Mark]:FString(TEXT("Unmarked")),EndX,T+452,14,Dim,2);
-  Tip=RuneTips[GuildRune];
+  auto NextPiece=Worn;
+  NextPiece.Affix=ReforgedAffix(Worn.Affix);
+  Btn(4032,Slots[GuildSlot],Folio,T+341,168,40,false,15);
+  Label(Worn.Title(),Folio+186,T+361,17,Ink(Palette[Worn.Quality]),0,true,EndX-Folio-186);
+  Label(TEXT("Current bonus"),Folio,T+412,15,Dim);
+  Label(Worn.Affix?Worn.BonusText():FString(TEXT("None")),Folio+186,T+412,16,Ivory);
+  Label(TEXT("After reforge"),Folio,T+449,15,Dim);
+  Label(NextPiece.BonusText(),Folio+186,T+449,16,Highlight,0,true);
+  Tip=TEXT("Salvage rare or legendary gear for relics. Smelt ore into ingots.");
  }else if(JobId==5){
   Btn(9699,TEXT("Forge equipment    /    Weapons and armor"),Folio,T+389,EndX-Folio,52,true,18);
   Label(TEXT("Choose a bonus and preview any tier. Forge in a settlement or harbor."),Folio,T+461,15,Dim,0,false,EndX-Folio);
@@ -156,7 +158,7 @@
   TEXT("Turn logs into coal or cord."),TEXT("Smelt two ore into an ingot."),
   TEXT("Smoke fish with coal for trail meals."),TEXT("Brew flasks, vials and storm draughts."),
   TEXT("Cut leather strips or line your armor."),TEXT("Temper a weapon with coal and an ingot."),
-  TEXT("Cook chowder with herbs for stamina recovery."),TEXT("Inscribe gear or reforge a bonus stat."),
+  TEXT("Cook chowder with herbs for stamina recovery."),TEXT("Reforge a bonus stat or make a prayer offering."),
   TEXT("Temper a weapon or upgrade a ship."),TEXT("Rig sails and patch a damaged hull."),
   TEXT("Roast game for trail meals."),TEXT("Steam crab for trail meals."),
   TEXT("Make quills and sell them for silver."),TEXT("Bury bones to train Prayer and restore faith.")

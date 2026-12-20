@@ -18,6 +18,11 @@ FStaffFoot Boot[2]={
 };
 V Shoulders=V::ZeroVector; // right and left scapular reach, right shoulder rise
 float Cartwheel=0,Spot=0,Brace=0;
+// A perch transfers support from hands to boot and back. Keep the pole
+// independent of the wrists only for that interval, including the toe flick.
+static constexpr float CapHeight=2.f*HalfBo+2.f;
+float Stake=0,PressDown=0,FlickUp=0;
+V Cap() const {return V(30,20,CapHeight-Lift);}
 
 void StaffForm(float T,float Contact,int Skill,int Beat,bool Counter){
  Trained=true;
@@ -123,25 +128,58 @@ void StaffForm(float T,float Contact,int Skill,int Beat,bool Counter){
   return;
  }
  switch(Skill){
-  case 0:{ // Vault. Push off the lower cap, scissor sideways, land under the long end.
-   const float Flight=Jump(.065f,.68f);
-   const float Across=Ramp(.105f,.644f);
-   const float Land=Wave(.52f,Contact,.95f);
-   const float Load=Wave(0,.074f,.215f);
-   const float Slam=Ramp(.515f,Contact);
-   Weight=Ramp(0,.073f)*(1-Ramp(.805f,1));
-   Cartwheel=360*Across;Lift=146*Flight;Spot=19*Flight;
-   Belt=V(12*Land,7*Load,-13*Load-21*Land);
-   Chest=V(15*Flight+26*Land,26*Flight-28*Land,13*Load-12*Land);
-   Waist=25*Flight-21*Land;
-   Brace=Wave(.01f,.073f,.16f);
-   Handle=Mix(V(39,17,9+18*Flight),V(54,-24,-32),Slam);
-   Heading=87-81*Slam;Elevation=8+63*Load-52*Slam;
-   Lead=95+44*Slam;Span=41-15*Slam;
-   Shoulders=V(5*Land,2*Flight,3*Flight);
-   Bow(Land,44,27*Land,0);
-   Step(0,V(-55,44,83),56,34,V(.8,.67,.3),Wave(.075f,.286f,.62f));
-   Step(1,V(27,-62,113),-28,-55,V(.86,-.3,.96),Wave(.125f,.434f,.68f));
+  case 0:{ // Balance over the right sole. The clock holds at .32 until recast.
+   const float Dip=Wave(0,.064f,.16f);
+   const float Rise=Sat((T-.068f)/.204f);
+   const float Mount=Hold(.103f,.265f,.338f,.455f);
+   const float Crouch=Hold(.208f,.305f,.326f,.395f);
+   const float Cock=Ramp(.425f,.583f);
+   const float Strike=Ramp(.585f,Contact);
+   const float Impact=Wave(.617f,Contact+.027f,.986f);
+   const float Air=Sat((T-.34f)/(Contact-.34f));
+   // A short hop onto the cap, then a higher, asymmetric ballistic arc
+   // from the pole to the ground. The boots absorb the last part of each.
+   Lift=CapHeight*Rise*(2-Rise)*(1-Air)+4*214.f*Air*(1-Air);
+   const float Sail=4*Air*(1-Air);
+   const float Gather=Hold(.094f,.168f,.193f,.272f);
+   const float Snap=Wave(.323f,.386f,.477f);
+   const float Sweep=Hold(.354f,.45f,.572f,.74f);
+   Weight=Ramp(0,.056f)*(1-Ramp(.846f,1));
+   Stake=Hold(.016f,.06f,.38f,.463f);
+   PressDown=Hold(.008f,.06f,.133f,.18f);
+   FlickUp=Ramp(.34f,.465f);
+   Release=Hold(.064f,.12f,.437f,.566f);
+   Palm=Hold(.16f,.258f,.35f,.423f);
+   Reach=Strike;
+   Belt=V(-13*Dip+22*Mount+16*Impact,17*Mount-8*Impact,
+          -19*Dip-36*Crouch-27*Impact+4*Sail);
+   Chest=V(17*Dip+25*Crouch-22*Sweep+33*Impact,
+           -26*Mount+29*Sweep-32*Strike,12*Mount+16*Sweep-17*Strike);
+   Waist=-21*Mount+19*Sweep-22*Strike;
+   Spot=6*Mount-10*Sweep+6*Impact;
+   Shoulders=V(4*Impact-4*Mount,5*Mount-3*Impact,4*Sweep-5*Impact);
+   // Throw the right hand back for balance, scoop the airborne shaft
+   // behind the shoulder, then close both hands high before striking.
+   Handle=Mix(V(28,18,-12),V(-40,52,-29),Ramp(.123f,.243f));
+   Handle=Mix(Handle,V(-15,43,-9),Ramp(.336f,.457f));
+   Handle=Mix(Handle,V(21,17,54),Cock);
+   Handle=Mix(Handle,V(53,-11,-37),Strike);
+   Free=Mix(V(10,-50,28),V(55,-26,-4),Ramp(.106f,.264f));
+   Free=Mix(Free,V(34,-36,29),Ramp(.338f,.488f));
+   Heading=11+25*Cock-29*Strike;
+   Elevation=90+82*FlickUp-47*Cock-151*Strike;
+   Span=37-11*Strike;
+   Lead=82+27*FlickUp+35*Strike;
+   // Clear the pole on its left, land the right instep and keep the
+   // opposite knee high. The heel sweeps the tip out on take-off.
+   Step(0,V(-33,35,72),54,31,V(1,.83,.28),Gather);
+   Step(0,V(25,20,10.2),0,15,V(1,.93,.08),Hold(.2f,.272f,.334f,.38f));
+   Step(1,V(3,-23,61),43,-48,V(1,-.88,.65),Gather);
+   Step(1,V(7,-12,32),22,-29,V(.89,-.76,.28),Mount);
+   Step(0,V(-29,38,51),64,42,V(1,.84,.38),Snap);
+   Step(0,V(-57,26,53),68,25,V(1,.42,.41),Sweep);
+   Step(1,V(21,-21,65),32,-29,V(1,-.42,.83),Sweep);
+   Bow(Impact,51,39*Impact,0);
    break;
   }
   case 1:{ // Whirlwind. Heel-to-ball turns, the second end sweeps at knee height.

@@ -118,6 +118,7 @@ StrokeKey Stroke(const StrokeKey (&K)[N],double Contact,double Phase,double Impa
 }
 #include "MaceKeys.inl"
 #include "SwingMotion.inl"
+#include "DaggerMotion.inl"
 #include "CastMotion.inl"
 #include "FlintjawPose.inl"
 #include "PursuitPose.inl"
@@ -146,6 +147,7 @@ V StepPath(float T,float Jog,float Sprint,double Distance){
 }
 
 void FRoadGame::Pose(Unit& U,float D){
+ if(U.Dummy>=0){PoseDummy(U,D);return;}
  if(U.DragonKind){DragonPose(U,D);return;}
  if(U.Wild()||U.ModelId==68){WildPose(U,D);U.Posed=true;return;}
  auto* Body=U.Body;
@@ -240,7 +242,10 @@ void FRoadGame::Pose(Unit& U,float D){
  const int K=Swing&&!U.Type?U.Skill:-1;
  const bool Bo=(Player||Portrait)&&Style==0&&Sheet.MonkStaff()&&(!Player||Working<0);
  const bool Ash=(Player||Portrait)&&Style==0&&Sheet.AshBlade()&&(!Player||Working<0);
+ const bool Frost=(Player||Portrait)&&Style==0&&Sheet.FrostBlade()&&(!Player||Working<0);
  const bool Heavy=Style==0&&!Bo,Archer=Style==4,Magic=Style==2||Style==6,Knife=Style==3;
+ const float Sneak=Player&&Knife&&Aura==3&&U.Mode==Idle&&Working<0&&!AtSea&&!Flying?
+   Ease(AuraAge/.18f)*(1-Air)*(1-U.Block):0.f;
  FBoForm Form;
  if(Bo&&Swing){
   Form.Sample(F,Hit,K,U.Variant,MonkCounter>0);
@@ -372,6 +377,15 @@ void FRoadGame::Pose(Unit& U,float D){
  else if(U.Type==4){Lean-=3;Twist-=4*Sway;}
  else if(U.Type){Lean+=9;Twist+=9*(1-Run);Hip.Z-=3;}
  else if(Knife){Lean+=6;Twist+=10*(1-Run);Hip.Z-=3*(1-Run);}
+ if(Sneak>0){
+  // Sit back over bent knees. Let the ribs counter-turn as each heel
+  // takes weight while the eyes stay on the line of travel.
+  Hip+=V(-8+2*Run,4*Shift,-24-2*Run*C(2*Phase))*Sneak;
+  Lean+=(32+2*Breath+4*Run-Lean)*Sneak;
+  HipYaw+=(9+8*Pump-HipYaw)*Sneak;
+  Twist+=(24-13*Pump-Twist)*Sneak;
+  RollAngle+=(5-5*Shift-RollAngle)*Sneak;
+ }
  FlintFrame Pursuit{};
  const bool Barrow=Closing&&U.Type==2;
  const float Chase=Barrow?BarrowMotion(U,Pursuit):U.Flintjaw()&&U.Mode==Idle&&U.HuntRun.Phase!=FlintPhase::Walk?
@@ -393,14 +407,16 @@ void FRoadGame::Pose(Unit& U,float D){
      (U.Mode==Lunge&&ArtId==32) ||
      (U.Mode==Strike&&(ArtId==6||ArtId==13||ArtId==18||ArtId==50)));
  const bool SpellCaptured=Player&&Magic&&U.Mode==Channel&&CaptureCast(U,Style,BranchArt,F,Hit,Pitch,Cut);
- const bool Captured=SpellCaptured||(Player&&!Bo&&(BasicCut||ArtCut)&&CaptureCut(U,Style,F,Hit,Cut));
+ const bool PairedKnives=Player&&Knife&&BasicCut;
+ const bool Captured=SpellCaptured||(PairedKnives?DaggerMotion(U,F,Hit,Cut):
+     Player&&!Bo&&(BasicCut||ArtCut)&&CaptureCut(U,Style,F,Hit,Cut));
  const float CutWeight=Captured?Cut.Weight:0.f;
  const float BodyCut=BasicCut&&!SpellCaptured?CutWeight:0.f;
  // Avoid filtering past the damage frame, particularly with hasted knives.
  ContactPrecision=CutWeight*Ease(F/Hit)*(1-Ease((F-Hit-.08f)/.19f));
  // Independent low-pass filters shorten the distance between the
  // palms while the hilt is rotating. The take already blends at both ends.
- if(Heavy&&BodyCut>0)ContactPrecision=BodyCut;
+ if((Heavy||PairedKnives)&&BodyCut>0)ContactPrecision=BodyCut;
  if(Bo)ContactPrecision=1.f;
  const bool MaceBasic=!U.Type&&Style==5&&U.Mode==Strike&&K<0;
  const bool Bash=(Style==1&&(K==1||K==4||K==5))||(Style==5&&K==4);
@@ -588,7 +604,7 @@ void FRoadGame::Pose(Unit& U,float D){
  FRoadFootLeg CapturedLegs[2];
  if(HasTake)
  {
-  const float Action=FMath::Max(FMath::Max(Blend,StrokeMix),FMath::Max(Tuck,Down));
+  const float Action=FMath::Max(FMath::Max(Blend,StrokeMix),FMath::Max3(Tuck,Down,Sneak));
   // A moving guard still needs the recorded steps. Retain the shield's
   // existing arm and rib-cage brace throughout.
   const float Stance=FMath::Max(Bend*(1-Ease(Speed/80.f)),FMath::Min(1.f,FMath::Abs(Flinch)*1.6f));
@@ -701,6 +717,19 @@ void FRoadGame::Pose(Unit& U,float D){
   Gait.Y+=Sign*Sidestep*4.2;
   V Foot=Mix(Base,Gait,Run);
   float Toe=BootPitch*Run+(J?-11*StepIn:Weight*27);
+  if(Sneak>0){
+   // Keep the measured walking stride, but lower the soles between
+   // contacts and resolve the leg from the new crouched hip position.
+   V LowStep=Gait;
+   if(HasTake){
+    LowStep=Recorded[16+J*3].GetLocation();
+    LowStep.Y+=Sign*5;
+    LowStep.Z=10.2+.64*FMath::Max(0.,LowStep.Z-10.2);
+   }
+   const V Rest=V(J?27:-26,Sign*19,10.2);
+   Foot=Mix(Foot,Mix(Rest,LowStep,Run),Sneak);
+   Toe+=Sneak*(FMath::Min(23.f,float(Foot.Z-10.2)*.82f)-Toe);
+  }
   if(Chase>0){
    const V BootKey=J?Pursuit.LeftBoot:Pursuit.RightBoot;
    const double Angle=FMath::DegreesToRadians(BootKey.Z),EdgeX=Angle>0?19.4:-7.1;
@@ -974,6 +1003,13 @@ void FRoadGame::Pose(Unit& U,float D){
   Blade=V(.8,.44,-.13-.35*Drive).GetSafeNormal();
   Other=V(.92,-.39,.15+.26*Drive).GetSafeNormal();
   PronateR=53;PronateL=-42;
+  if(Sneak>0){
+   // Right knife trails the hip, the left screens the leading knee.
+   A=Mix(A,V(-16-13*Drive,49,-42+4*Drive),Sneak);
+   B=Mix(B,V(40+11*Drive,-37,-7-7*Drive),Sneak);
+   Blade=ArcMix(Blade,V(.49,.68,-.41-.19*Drive),Sneak);
+   Other=ArcMix(Other,V(.97,-.23,.12+.17*Drive),Sneak);
+  }
  }else if(Archer){
   A=V(12.3+13.7*Run-29.4*Drive,37+12*Air,-62.7+13.4*Run-15.9*Drive+20*Air);
   B=V(22.4+15.1*Drive,-47.6-6*Drive*Drive,-56.1+13.4*Air+4.5*Drive);
@@ -1176,6 +1212,10 @@ void FRoadGame::Pose(Unit& U,float D){
   A=Mix(Carry,Mix(GuardGrip,Centre+Form.Handle,Form.Weight),BoGuard);
   Blade=ArcMix(Upright,ArcMix(GuardAxis,FRotator(Form.Elevation,Form.Heading,0).Vector(),Form.Weight),BoGuard);
   A=Mix(A,V(33,42,111-LeapZ),Form.Post);
+  if(Form.PressDown>0){
+   // Push up the planted staff, letting the upper hand slide to its tip.
+   A=Mix(A,Form.Cap()-Up*(85-76*Ease((F-.06f)/.079f)),Form.PressDown);
+  }
   if(Form.Brace>0){
    // Sky Kick pushes off a fixed cap while the body overtakes it. Release
    // the shaft before the extended heels would lever it out of reach.
@@ -1211,7 +1251,8 @@ void FRoadGame::Pose(Unit& U,float D){
  // to the actual ground contact across squash, recoil and withdrawal.
  if(Smash&&U.Hit&&F<.77f){
   const float Pin=1-Ease((F-.65f)/.12f);
-  V Mark=Body->GetActorQuat().UnrotateVector(QuakePoint-U.Feet())-Up*6;
+  const V Plant=SwordCast==1?Ground(SwordOrigin+Dir(CastYaw)*195)+Up*4:QuakePoint;
+  V Mark=Body->GetActorQuat().UnrotateVector(Plant-U.Feet())-Up*6;
   V Ray=(Mark-A).GetSafeNormal();
   A=Mix(A,Mark-Ray*143,Pin);
   Blade=ArcMix(Blade,Ray,Pin);
@@ -1292,22 +1333,23 @@ void FRoadGame::Pose(Unit& U,float D){
   FQuat UpperQ=Torso*AimBone(Joint(I+1)-Joint(I),Torso.UnrotateVector(Elbow-Root));
   FQuat ForeQ=FQuat(Axis,FMath::DegreesToRadians(double(ArmRoll)))*UpperQ*AimBone(RestFore,UpperQ.UnrotateVector(Axis));
   FQuat PalmQ=ForeQ*AimBone(Joint(I+3)-Joint(I+2),RestFore);
-  if(BracedGrip||Bo){
+  if(BracedGrip||Bo||PairedKnives){
    // The fist closes around the local vertical handle. Share the roll
    // with the bracer, without bending the wrist away from the forearm.
-   V Handle=Sign<0&&!Bo?ShieldQ.RotateVector(Up):Blade;
+   V Handle=PairedKnives&&Sign<0?Other:Sign<0&&!Bo?ShieldQ.RotateVector(Up):Blade;
    V Thumb=V::VectorPlaneProject(PalmQ.RotateVector(Front),Axis).GetSafeNormal();
    V GripUp=V::VectorPlaneProject(Handle,Axis);
-   double Lock=Sign<0&&!Bo?1.:Ease((GripUp.Size()-.4)/.45);
+   double Lock=Sign<0&&BracedGrip?1.:Ease((GripUp.Size()-.4)/.45);
+   if(PairedKnives)Lock*=CutWeight;
    if(Bo&&Sign<0)Lock*=LeftLock;
    GripUp.Normalize();
    double TurnGrip=FMath::Atan2((Thumb^GripUp)|Axis,Thumb|GripUp);
    // Avoid a half-turn when a strike briefly points along the forearm.
-   if(Sign>0||Bo)TurnGrip*=1-Ease((FMath::Abs(TurnGrip)-1.6)/1.45);
+   if(Sign>0||Bo||PairedKnives)TurnGrip*=1-Ease((FMath::Abs(TurnGrip)-1.6)/1.45);
    FQuat AlignGrip(Axis,TurnGrip*Lock);
    ForeQ=AlignGrip*ForeQ;PalmQ=AlignGrip*PalmQ;
   }
-  if(BodyCut>0&&(!BracedGrip||Sign>0)){
+  if(!PairedKnives&&BodyCut>0&&(!BracedGrip||Sign>0)){
    Cut.Arm[Sign>0?0:1].Fit(I,Root,Hand,BodyCut,Heavy&&BasicCut,Elbow,UpperQ,ForeQ,PalmQ);
   }
   if(Bo&&Sign<0&&Form.Palm>0){
@@ -1332,6 +1374,17 @@ void FRoadGame::Pose(Unit& U,float D){
  };
  Arm(4,R,A,1,FlareR,PronateR);
  Arm(8,L,B,-1,FlareL,PronateL);
+ if(Form.Stake>0){
+  // During the perch, neither palm owns the shaft. Pin both ends in
+  // floor space, then let the ankle flick the pole up outside the hip.
+  // Blend its midpoint to the reaching hand as the catch finishes.
+  const V Floated=Mix(Form.Cap()-Up*HalfBo,V(3,53,122),Form.FlickUp);
+  const V Shaft=ArcMix(Up,FRotator(172,11,0).Vector(),Form.FlickUp);
+  const V MidGrip=Mix(A+Blade*(PointLead-HalfBo),Floated,Form.Stake);
+  Blade=ArcMix(Blade,Shaft,Form.Stake);
+  PointLead=FMath::Lerp(PointLead,HalfBo,double(Form.Stake));
+  A=MidGrip-Blade*(PointLead-HalfBo);
+ }
  float EdgeRoll=HighCut?86*Blend:(RushCut?-31*Blend:(Heavy?-23+39*Blend:14*Blend));
  // Local Y spans the sharp edges. Roll about the handle so an oblique
  // cut presents its edge to the target, including the left dagger.
@@ -1357,13 +1410,19 @@ void FRoadGame::Pose(Unit& U,float D){
    if(!Units[0].AshMesh)Units[0].AshMesh=MakeAsh(Units[0],Host);
    U.AshMesh=Units[0].AshMesh;
   }
-  if(U.MonkMesh||U.AshMesh)U.Weapon->SetHiddenInGame(Bo||Ash);
+  if(Frost&&!U.FrostMesh){
+   if(!Units[0].FrostMesh)Units[0].FrostMesh=MakeFrostborn(Units[0],Host);
+   U.FrostMesh=Units[0].FrostMesh;
+  }
+  if(U.MonkMesh||U.AshMesh||U.FrostMesh)U.Weapon->SetHiddenInGame(Bo||Ash||Frost);
   if(U.MonkMesh){
    U.MonkMesh->SetVisibility(Bo);
    if(Bo)U.MonkMesh->SetRelativeTransform(FTransform(FQuat::Identity,
         Up*((PointLead-HalfBo)/SocketScale),V(1,1,1./SocketScale)));
   }
   if(U.AshMesh)U.AshMesh->SetVisibility(Ash);
+  if(U.FrostMesh)U.FrostMesh->SetVisibility(Frost);
+  if(Frost)PulseRelic(U.FrostMesh,false,Player?Time:FittingTime,true);
   if(Bo||Ash)PulseRelic(Bo?U.MonkMesh:U.AshMesh,Bo,Player?Time:FittingTime);
  }
  Place(U.Off,V::ZeroVector,B,BracedGrip?ShieldQ:Knife?Steel(1,Other,0):FRotator(5,ShieldYaw,ShieldRoll).Quaternion());

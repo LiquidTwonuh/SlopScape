@@ -72,9 +72,15 @@ void FRoadGame::GuildProof(){
   Do(GuildOp::Kiln);Button(4031);
   for(int I=0;I<int(UE_ARRAY_COUNT(WorkOrders));I++)if(WorkOrders[I].Op==GuildOp::Kiln)Button(4100+I);
   Check(Sheet.Cargo[0]==88&&Sheet.Cargo[5]==118,TEXT("batch"));
-  GuildRune=6;GuildSlot=5;Do(GuildOp::Engrave);
-  Check(Sheet.Kit[5].Sigil==6&&Sheet.Cargo[7]==97,TEXT("sigil"));
-  Do(GuildOp::Engrave);Check(Sheet.Cargo[7]==97,TEXT("same sigil"));
+  Sheet.Trades[12]=0;GuildSlot=5;
+  const auto Before=Sheet.Kit[5];
+  Sheet.Cargo[7]=1;Do(GuildOp::Etch);
+  Check(Sheet.Cargo[7]==1&&Sheet.Cargo[8]==101&&!Sheet.Trades[12]&&Sheet.Kit[5].Affix==Before.Affix,TEXT("short on relics"));
+  Sheet.Cargo[7]=100;Do(GuildOp::Etch);
+  Check(Sheet.Cargo[7]==98&&Sheet.Cargo[8]==100&&Sheet.Trades[12]==105&&
+        Sheet.Kit[5].Affix==Before.Affix%4+1&&Sheet.Kit[5].Power==Before.Power,TEXT("rank one reforge"));
+ }
+ if(Frame==23){
   Button(4015);
  }
  if(Frame==24){
@@ -125,10 +131,10 @@ void FRoadGame::GuildProof(){
   }
   SetPage(Bag);Selected=Sheet.Items.Add(Sheet.Kit[5]);const int Before=Sheet.Items.Num();
   Button(4850);Check(Sheet.Items.Num()==Before,TEXT("salvage confirmation"));
-  Button(4850);Check(Sheet.Items.Num()==Before-1&&Sheet.Cargo[8]==104,TEXT("salvage"));
+  Button(4850);Check(Sheet.Items.Num()==Before-1&&Sheet.Cargo[8]==103&&Sheet.Cargo[7]==99,TEXT("rare weapon salvage"));
   SetPage(Play);ToastTime=0;Snap=true;
  }
- for(int N:{12,28,44,69})if(Frame==N)
+ for(int N:{12,22,28,44,69})if(Frame==N)
   FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Guild-%03d.png"),N)),false,false);
  if(Frame==74){ROAD_LOG(Display,TEXT("ROAD guild complete"));FPlatformMisc::RequestExit(false);}
 }

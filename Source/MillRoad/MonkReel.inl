@@ -3,9 +3,9 @@
 if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
  if(Frame<5)return;
  struct FStaffTake {int Art,Length,Hits;float Range,Angle,Arc,Radius,Height;};
- constexpr FStaffTake Sequence[]={
-  {-2,126,0,0,39,40,428,105}, {-1,160,5,187,224,25,500,122},
-  {0,108,1,535,228,-10,738,158}, {1,96,2,223,211,37,493,113},
+ const FStaffTake Sequence[]={
+  {-2,126,0,0,39,40,428,105}, {-1,ClassicMonk()?160:226,5,187,224,25,500,122},
+  {0,ClassicMonk()?108:152,1,535,228,-10,915,225}, {1,96,2,223,211,37,493,113},
   {2,94,1,176,240,-22,445,115}, {3,94,3,327,200,24,488,114},
   {4,98,1,392,222,27,570,135}, {5,94,0,221,92,52,426,115},
   {6,84,1,335,221,-24,479,112}, {7,84,1,270,246,-18,552,117},
@@ -19,7 +19,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
  if(Frame==5){
   LoadKeys(true);TrialBuild(6,0);
   Sandbox.Freeze=Sandbox.Immortal=true;
-  for(auto& Item:Sheet.Kit){Item.Affix=0;Item.Sigil=0;}
+  for(auto& Item:Sheet.Kit)Item.Affix=0;
   Sheet.Nodes[0]=Sheet.MonkTraining=0;
   Sheet.Kit[5].Quality=3;Sheet.Kit[5].Relic=LegendId::SloppyToppy;Sheet.Marks|=Hero::StaffGiven;
   if(auto* Hud=PC->GetHUD())Hud->bShowHUD=false;
@@ -72,7 +72,12 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
    Film.Seen|=1<<P.Variant;
    if(P.Variant==4&&Held.Contains(EKeys::LeftMouseButton))Input(EKeys::LeftMouseButton,IE_Released,0);
   }
- }else Tap(BarKeys[Cut.Art],Film.Start+Settle+19);
+ }else{
+  const int Launch=Film.Start+Settle+19;
+  Tap(BarKeys[Cut.Art],Launch);
+  // 24 frames to rise, then hold the aim for 36 frames before the dive.
+  if(Vault&&!ClassicMonk())Tap(BarKeys[0],Launch+60);
+ }
  if(Cut.Art==2&&T==26)Hurt(10,Foe.Feet(),1);
  const float Fraction=Ease(Sat(T/float(Cut.Length)));
  const float Angle=Cut.Angle+Cut.Arc*Fraction;

@@ -1,15 +1,15 @@
 // -RoadProof -NamesProof. Exercise the actual save archive, pickup order,
-// equipment swap, rune bench and item forge using a disposable character.
+// equipment swap, reforge bench and item forge using a disposable character.
 if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
  if(Frame<5)return;
  static int Errors=0;
  auto Check=[&](bool Valid,const TCHAR* Reason){
   if(!Valid&&++Errors<12)ROAD_LOG(Error,TEXT("ROAD names failed frame=%d %s"),Frame,Reason);
  };
- auto Piece=[](int Slot,int Family,int Tier,int Grade,int Affix,int Sigil,int Style=0){
+ auto Piece=[](int Slot,int Family,int Tier,int Grade,int Affix,int Style=0){
   Gear G;
   G.Slot=Slot;G.Family=Family;G.Tier=Tier;G.Quality=Grade;
-  G.Affix=Affix;G.Sigil=Sigil;G.Style=Style;G.Level=Floors[Tier]+4;
+  G.Affix=Affix;G.Style=Style;G.Level=Floors[Tier]+4;
   G.Power=(Slot==5?G.Level+3:1+G.Level/3)+2*Grade;
   return G;
  };
@@ -31,16 +31,15 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
   // the worn family. Every combination in the item forge must be readable.
   for(int Slot=0;Slot<6;++Slot)for(int Family=0;Family<(Slot==5?1:3);++Family)
   for(int Tier=0;Tier<7;++Tier)for(int Style=0;Style<7;++Style)
-  for(int Grade=0;Grade<4;++Grade)for(int Sigil=0;Sigil<7;++Sigil){
+  for(int Grade=0;Grade<4;++Grade){
    TSet<FString> Titles;
    for(int Affix=0;Affix<5;++Affix){
-    Gear G=Piece(Slot,Family,Tier,Grade,Affix,Sigil,Style);
+    Gear G=Piece(Slot,Family,Tier,Grade,Affix,Style);
     const FString Base=G.BaseTitle(),Title=G.Title();
     Check(!Base.IsEmpty()&&(Grade==3||Title.Contains(Base))&&Title==G.Title()&&!Title.Contains(TEXT("  ")),TEXT("stable title"));
     Check(G.Look()==(Family?1+Tier+7*(Family-1):0),TEXT("look mapping"));
     if(Grade==3)Check(G.Legend()&&Title==G.Legend()->Name&&Title!=Base,TEXT("authored legendary"));
-    else if(!Sigil&&!Affix)Check(Title==Base,TEXT("no invented modifier"));
-    else if(Sigil)Check(Title.StartsWith(FString(RuneNames[Sigil])+TEXT(" ")),TEXT("signature"));
+    else if(!Affix)Check(Title==Base,TEXT("no invented modifier"));
     if(Slot<5){G.Style=0;Check(G.Title()==Title,TEXT("armor independent of weapon style"));}
     if(Title.Len()>Longest.Len())Longest=Title;
     Titles.Add(Title);++Cases;
@@ -54,21 +53,21 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
    {TEXT(" of Precision"),TEXT(" of Reprise"),TEXT(" of Haste"),TEXT(" of Thirst")}
   };
   for(int Q=0;Q<3;++Q)for(int A=1;A<=4;++A)
-   Check(Piece(0,0,0,Q,A,0).Title().Contains(Cues[Q][A-1]),TEXT("bonus meaning"));
-  Check(Piece(0,1,0,0,0,0).BaseTitle()==TEXT("Apprentice Hat"),TEXT("mage"));
-  Check(Piece(0,2,0,0,0,0).BaseTitle()==TEXT("Copper Hood"),TEXT("ranger"));
+   Check(Piece(0,0,0,Q,A).Title().Contains(Cues[Q][A-1]),TEXT("bonus meaning"));
+  Check(Piece(0,1,0,0,0).BaseTitle()==TEXT("Apprentice Hat"),TEXT("mage"));
+  Check(Piece(0,2,0,0,0).BaseTitle()==TEXT("Copper Hood"),TEXT("ranger"));
   {
    // Save() only accepts the frame reserved by the silent round-trip test.
    TGuardValue<int> RoundTripFrame(Frame,1290);
    TGuardValue<Hero> OriginalHero(Sheet,Hero());
-   for(int I=0;I<6;++I)Sheet.Kit[I]=Piece(I,I<5?I%3:0,I,2,I%4+1,I+1,4);
+   for(int I=0;I<6;++I)Sheet.Kit[I]=Piece(I,I<5?I%3:0,I,2,I%4+1,4);
    Sheet.Items.Reset();
-   for(int I=0;I<Hero::PackSize;++I)Sheet.Items.Add(Piece(I%5,I%3,I%7,I%4,I%5,I%7,I%7));
+   for(int I=0;I<Hero::PackSize;++I)Sheet.Items.Add(Piece(I%5,I%3,I%7,I%4,I%5,I%7));
    const Hero Before=Sheet;
    Save(false);Sheet=Hero();Save(true);
    auto Same=[](const Gear& A,const Gear& B){
     return A.Title()==B.Title()&&A.Family==B.Family&&A.Slot==B.Slot&&A.Style==B.Style&&
-     A.Tier==B.Tier&&A.Quality==B.Quality&&A.Level==B.Level&&A.Power==B.Power&&A.Affix==B.Affix&&A.Sigil==B.Sigil;
+     A.Tier==B.Tier&&A.Quality==B.Quality&&A.Level==B.Level&&A.Power==B.Power&&A.Affix==B.Affix;
    };
    Check(Sheet.Items.Num()==Hero::PackSize,TEXT("full pack load"));
    for(int I=0;I<6;++I)Check(Same(Sheet.Kit[I],Before.Kit[I]),TEXT("worn title round trip"));
@@ -81,7 +80,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
    for(int Tier=0;Tier<7;Tier++){
     for(int Slot=0;Slot<=5;Slot++){
      for(int J=0;J<(Slot==5?7:3);J++){
-      const auto G=Piece(Slot,Slot==5?0:J,Tier,0,0,0,Slot==5?J:0);
+      const auto G=Piece(Slot,Slot==5?0:J,Tier,0,0,Slot==5?J:0);
       Bases.Add(G.BaseTitle());
       if(G.Look()){
        Check(Host->LookArt!=nullptr,TEXT("wardrobe icon sheet"));
@@ -102,8 +101,8 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
      const int L=1+I%99;
      const auto G=Gear::Roll(L,false,-1,Style,Dice);
      const auto Other=Gear::Roll(L,false,-1,(Style+1)%7,Control);
-     Stable&=G.Power==Other.Power&&G.Quality==Other.Quality&&G.Slot==Other.Slot&&G.Affix==Other.Affix&&G.Sigil==Other.Sigil;
-     Valid&=G.Tier==RegionAt(L)&&G.Level==L&&G.Affix>=1&&G.Affix<=4&&((G.Quality>=2)==(G.Sigil>0));
+     Stable&=G.Power==Other.Power&&G.Quality==Other.Quality&&G.Slot==Other.Slot&&G.Affix==Other.Affix;
+     Valid&=G.Tier==RegionAt(L)&&G.Level==L&&G.Affix>=1&&G.Affix<=4;
      if(G.Slot==5){Weapon[G.Style]++;Weapons++;Valid&=G.Family==0;}
      else Armor[G.Family]++;
     }
@@ -123,11 +122,11 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
    DropGear(G.Level,Ground(Units[0].Feet()+Front*Ahead+Right*Side),false);
    Loot.Last().Item=G;
   };
-  Place(Piece(1,2,4,1,2,4),586,214);
-  Place(Piece(0,1,0,2,2,3),546,212);
-  Place(Piece(0,2,0,2,3,5),507,208);
-  Place(Piece(0,0,0,0,4,0),205,120);
-  Place(Piece(0,0,0,0,1,0),195,124);
+  Place(Piece(1,2,4,1,2),586,214);
+  Place(Piece(0,1,0,2,2),546,212);
+  Place(Piece(0,2,0,2,3),507,208);
+  Place(Piece(0,0,0,0,4),205,120);
+  Place(Piece(0,0,0,0,1),195,124);
  }
  if(Frame==35||Frame==45){
   const FString Expected=Frame==35?TEXT("Keen Copper Helm"):TEXT("Leeching Copper Helm");
@@ -142,12 +141,11 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
  if(Frame==61){
   Cursor={-1,-1};GuildReset();SetPage(Guild);Button(4012);
   Sheet.Trades[12]=TradeGate(5);Sheet.Cargo[7]=20;Sheet.Cargo[8]=20;
-  GuildSlot=0;GuildRune=4;
-  for(auto Op:{GuildOp::Etch,GuildOp::Engrave})
-   for(int J=0;J<int(UE_ARRAY_COUNT(WorkOrders));++J)if(WorkOrders[J].Op==Op)Button(4100+J);
-  Check(Sheet.Kit[0].Title()==TEXT("Nightstride Copper Helm of Reprise"),TEXT("reforge and inscription"));
+  GuildSlot=0;
+  for(int J=0;J<int(UE_ARRAY_COUNT(WorkOrders));++J)if(WorkOrders[J].Op==GuildOp::Etch)Button(4100+J);
+  Check(Sheet.Kit[0].Title()==TEXT("Copper Helm of Reprise"),TEXT("reforge changes only the regular stat"));
   SetPage(Lab);Button(1502);Button(1551);Button(1782);Button(1544);
-  Button(1522);Button(1561);Button(1572);Button(1584);Button(1675);
+  Button(1522);Button(1561);Button(1572);Button(1675);
   Button(1630);SetPage(Bag);
  }
  if(Frame==68){
@@ -156,7 +154,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("NamesProof"))){
  }
  if(Frame==75){
   Button(1550);Button(1781);Button(1632);CheckLook(5);
-  Button(1782);Button(1562);Button(1573);Button(1585);Button(1630);
+  Button(1782);Button(1562);Button(1573);Button(1630);
   Check(Sheet.Items.Last().Family==2&&LabNote.Contains(Sheet.Items.Last().Title()),TEXT("forge result"));
   SetPage(Bag);InspectHead();
  }

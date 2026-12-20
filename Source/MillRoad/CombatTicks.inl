@@ -121,7 +121,7 @@ void RoadRetinue(FRoadGame& G,float D){
   for(int J=1;J<Units.Num();J++){
    Unit& E=Units[J];if(E.Dead()||G.Flying||(E.Wild()&&!E.Aggro&&J!=G.Locked))continue;
    float Dist=V::Dist(E.Feet(),Pos);
-   if(Pet&&!E.Aggro&&E.Exposed<=0&&J!=G.Locked)continue;
+   if((Pet||E.Dummy>=0)&&!E.Aggro&&E.Exposed<=0&&J!=G.Locked)continue;
    if(Pet&&J==G.Locked&&G.SeekingBeast(E))continue;
    const bool Preferred=Pet&&E.Exposed>0&&(Index<0||G.Units[Index].Exposed<=0);
    if(Pet&&Index>0&&G.Units[Index].Exposed>0&&E.Exposed<=0)continue;

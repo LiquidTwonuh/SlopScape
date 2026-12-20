@@ -33,8 +33,7 @@ void FRoadGame::Barter(int Code){
   Sheet.Marks|=512<<T;
   Gear Relic;Relic.Slot=5;Relic.Tier=T;Relic.Style=Sheet.Style();Relic.Level=Floors[T+1]-1;
   Relic.Power=Relic.Level+13;Relic.Quality=3;Relic.Affix=T%4+1;
-  constexpr int Favors[]={1,2,3,4,5,2,6};
-  Relic.Sigil=Favors[Sheet.Style()];Relic.AssignLegend(&FieldRolls);Sheet.Items.Add(Relic);Sheet.Points++;
+  Relic.AssignLegend(&FieldRolls);Sheet.Items.Add(Relic);Sheet.Points++;
   Gain((T+1)*750);Invoice=FString(TEXT("Legendary "))+Relic.Title()+TEXT("     /     +1 talent point");
  }else if(Code==30){
   if(Place.Kind==5){Invoice=TEXT("Visit a town or harbor to rest.");return;}
@@ -54,7 +53,7 @@ void FRoadGame::Barter(int Code){
   if(Sheet.Coins<Fee||Sheet.PackUsed()>=Hero::PackSize){Invoice=TEXT("Check your silver and free pack space.");return;}
   Sheet.Coins-=Fee;
   Gear G;G.Tier=Place.Tier;G.Level=FMath::Clamp(Sheet.Level,Floors[G.Tier],Floors[G.Tier+1]-1);
-  G.Style=Sheet.Style();G.Slot=5;G.Quality=2;G.Power=G.Level+7;G.Affix=FMath::RandRange(1,4);G.Sigil=1+FMath::RandRange(0,5);
+  G.Style=Sheet.Style();G.Slot=5;G.Quality=2;G.Power=G.Level+7;G.Affix=FMath::RandRange(1,4);
   Sheet.Items.Add(G);Invoice=G.Title()+TEXT(" added to your pack.");
  }else if(Code==33){
   if(Stock[8]<1||Stock[5]<2){Invoice=TEXT("Requires one ingot and two coal.");return;}
@@ -84,15 +83,9 @@ void FRoadGame::Barter(int Code){
   if(Code==9)Sheet.ManaPots++;
   if(Code==16)Sheet.Flasks++;
 
-  if(Code==12)Sheet.Kit[5].Sigil=Sheet.Kit[5].Sigil%6+1;
   int Earn=18+Place.Tier*4;
   GuildGain(Code,Earn);
-  Invoice=FString::Printf(TEXT("%s    +%d XP    /    "),Job.Name,Earn);
-  if(Code==12){
-   const auto& Weapon=Sheet.Kit[5];
-   Invoice+=Weapon.Title();
-   if(Weapon.Quality==3)Invoice+=FString(TEXT("    ·    "))+RuneNames[Weapon.Sigil];
-  }else Invoice+=Job.Result;
+  Invoice=FString::Printf(TEXT("%s    +%d XP    /    %s"),Job.Name,Earn,Job.Result);
  }else return;
  Sound(TEXT("point"));Save(false);
 }

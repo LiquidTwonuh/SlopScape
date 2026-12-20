@@ -17,7 +17,7 @@ struct FBranchCast {
  FLinearColor Hue;
  FBranchCast(FRoadGame& Game,int Id):G(Game),P(G.Units[0]),Code(Id),Forward(Dir(P.Yaw)){
   static const char* const SchoolColors[]={"ff5938","78d7ff","f9c15e","86d2ff","ffba62","f4e2aa","89ffae","fc52ac","85efcd","ffa52e","ffda66","a8fcff","84ffb6","b489ff"};
-  Hue=Ink(SchoolColors[Code/5]);
+  Hue=Ink(Code<10&&G.Sheet.FrostBlade()?"8cddff":SchoolColors[Code/5]);
  }
  void Stamp(int Id,V A,V B,float Life=.57f){
   G.ArtEchoes.Add({Id,A,B,G.Time,Life,P.Yaw});

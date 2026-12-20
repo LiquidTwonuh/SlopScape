@@ -1,4 +1,4 @@
-int GuildJob=0,GuildPin=-1,GuildItem=-1,GuildBatch=1,GuildSlot=5,GuildRune=1,GuildTrack=-1,GuildCourse=-1;
+int GuildJob=0,GuildPin=-1,GuildItem=-1,GuildBatch=1,GuildSlot=5,GuildTrack=-1,GuildCourse=-1;
  float GuildSecond=0,GuildPulse=0,GuildFlash=0,GuildGrace=0,GuildStride=0,GuildRace=0,GuildSprint=0,GuildMeal=0,GuildTonic=0;
  int GuildLast[18]={};
  FString GuildReceipt;

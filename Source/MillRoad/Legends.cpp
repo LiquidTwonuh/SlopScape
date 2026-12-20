@@ -39,7 +39,10 @@ const LegendInfo* Gear::Legend()const{
  static constexpr LegendInfo Staff={LegendId::SloppyToppy,5,0,TEXT("Sloppy Toppy"),TEXT("Monk"),
   TEXT("Two-handed battle staff. Ten monk arts. Open Talents for the monk path."),"dcb796"};
  static constexpr LegendInfo Sword={LegendId::Assbringer,5,0,TEXT("Assbringer"),TEXT("Heart of Adamant"),
-  TEXT("Two-handed greatsword. The steel still rings with the last note of Garran's bell."),"ffb464"};
+  TEXT("Three fire arts. The steel still rings with the last note of Garran's bell."),"ffb464"};
+ static constexpr LegendInfo Winter={LegendId::Frostborn,5,0,TEXT("Frostborn"),TEXT("Winter steel"),
+  TEXT("Chilling greatsword. Three ice arts awaken in Talents."),"77dffb"};
+ if(Relic==Winter.Id)return Matches(Winter,*this)?&Winter:nullptr;
  if(Relic==Sword.Id)return Matches(Sword,*this)?&Sword:nullptr;
  if(Relic==Staff.Id)return Matches(Staff,*this)?&Staff:nullptr;
  for(const auto& Entry:Catalogue)
@@ -58,7 +61,14 @@ void Gear::AssignLegend(FRandomStream* Dice){
   if(!Dice)break;
  }
 }
+Gear FrostSword(){
+ Gear Blade;
+ Blade.Slot=5;Blade.Style=0;Blade.Tier=3;Blade.Level=55;Blade.Quality=3;
+ Blade.Power=86;Blade.Affix=2;Blade.Relic=LegendId::Frostborn;
+ return Blade;
+}
 bool Hero::Wears(LegendId Id)const{
+ if(Id==LegendId::Frostborn)return FrostBlade();
  if(Id==LegendId::Assbringer)return AshBlade();
  if(Id==LegendId::SloppyToppy)return MonkStaff();
  for(const auto& Entry:Catalogue)if(Entry.Id==Id)return Kit[Entry.Slot].Legend()==&Entry;

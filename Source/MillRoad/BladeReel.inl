@@ -69,7 +69,6 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("BladeReel"))){
    SetPage(Bag);Button(7000);Button(Cut.Style==3?7002:7001);Button(7016);SetPage(Play);
   }
   if(auto* Hud=PC->GetHUD())Hud->bShowHUD=!Melee;
-  for(auto& Item:Sheet.Kit)Item.Sigil=0;
   Sheet.Nodes[Cut.Style]=0;
   // Give the orbit the clear southern section of the lane, before the
   // timber stalls on the village's east side enter its camera path.

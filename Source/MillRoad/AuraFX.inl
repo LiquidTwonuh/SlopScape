@@ -1,7 +1,42 @@
 // Traveller's auras. Time here follows the combat clock, including hit stop.
 if(Aura!=5||P.Dead()||AtSea||Flying)
  for(auto* ArmMesh:HammerMeshes)if(ArmMesh&&ArmMesh->IsVisible())ArmMesh->SetVisibility(false);
-if(Aura>=0&&!P.Dead()&&!AtSea&&!Flying){
+if(Aura==3&&!P.Dead()&&!AtSea&&!Flying){
+ // Keep detection distances fixed as the player moves. Short downward
+ // traces follow the walking surface without wrapping over roofs or cliffs.
+ const auto Veil=Ink(Auras[3].Hue);
+ const V Base=P.Feet();
+ const float FadeIn=Ease(AuraAge*5.f);
+ const FCollisionQueryParams Query(SCENE_QUERY_STAT(StealthRing),false,P.Body);
+ auto TraceRing=[&](float Reach,int Segments,bool Inner){
+  V Prev=Base,First=Base;
+  bool PrevOK=false,FirstOK=false;
+  for(int I=0;I<=Segments;++I){
+   const V Ray=Dir(360.f*I/Segments);
+   const V Probe=Base+Ray*Reach;
+   V At=First;
+   bool OK=FirstOK;
+   if(I<Segments){
+    FHitResult Floor;
+    OK=W->LineTraceSingleByChannel(Floor,Probe+Up*140,Probe-Up*330,ECC_Visibility,Query)&&
+       Floor.ImpactNormal.Z>.62;
+    if(OK)At=Floor.ImpactPoint+Up*5;
+    if(!I){First=At;FirstOK=OK;}
+   }
+   if(PrevOK&&OK&&FMath::Abs(At.Z-Prev.Z)<54){
+    const V End=Inner?FMath::Lerp(Prev,At,.72):At;
+    Stroke(Prev,End,Inner?2.f:2.7f,Veil,FadeIn*(Inner?.41f:.69f));
+    if(!Inner){
+     const V Inset=Flat(Base-Prev).GetSafeNormal()*16;
+     Quad(Prev,At,At-Ray*16,Prev+Inset,Veil,FadeIn*.12f,0);
+    }
+   }
+   Prev=At;PrevOK=OK;
+  }
+ };
+ TraceRing(StealthReach,36,false);
+ TraceRing(SneakReach,20,true);
+}else if(Aura>=0&&!P.Dead()&&!AtSea&&!Flying){
  const auto SoulColor=Ink(Auras[Aura].Hue);
  const V Base=P.Feet();
  const float Rise=Ease(AuraAge*4);

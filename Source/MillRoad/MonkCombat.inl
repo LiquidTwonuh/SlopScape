@@ -3,14 +3,21 @@
 #include "MonkTravel.inl"
 void FRoadGame::MonkAttack(int Slot){
  if(Slot>=10||!Sheet.MonkStaff())return;
- const bool Echo=Slot>=0&&EchoKey==Slot&&EchoLeft>0;
- if(Slot>=0&&!Echo&&(Cool[Slot]>0||Mana<Sheet.Cost(Slot)))return;
+ if(Slot>=0&&(Cool[Slot]>0||Mana<Sheet.Cost(Slot)))return;
  auto& P=Units[0];
  const V Start=P.Feet();
  const int LockedFoe=TravelLock(*this);
  const float Facing=LockedFoe>0?(Units[LockedFoe].Feet()-Start).Rotation().Yaw:Yaw;
  V Vault=V::ZeroVector;
- if(Slot==0){
+ if(Slot==0&&!ClassicMonk()){
+  if(!P.Body->GetCharacterMovement()->IsMovingOnGround()||
+     W->SweepTestByChannel(Start+Up*145,Start+Up*340,FQuat::Identity,ECC_Visibility,
+       FCollisionShape::MakeSphere(40),FCollisionQueryParams(SCENE_QUERY_STAT(PoleHeadroom),false,P.Body))){
+   Notice(TEXT("Vault"),TEXT("Plant the staff on open ground."),1.f);
+   Buffer=0;Next=Prime=-1;return;
+  }
+ }
+ if(Slot==0&&ClassicMonk()){
   constexpr float Reach=920.f;
   Vault=ClassicTravel()?Dir(Facing)*Reach:Flat(TravelRay(*this,0,0,Reach)-Start).GetClampedToMaxSize(Reach);
   // Aim for the far side of the first enemy in our lane. The floor
@@ -31,11 +38,11 @@ void FRoadGame::MonkAttack(int Slot){
    TravelAim={};Buffer=0;Next=Prime=-1;return;
   }
  }
- if(Slot>=0&&!Echo){
+ if(Slot>=0){
   Mana-=Sheet.Cost(Slot);
   Cool[Slot]=Sheet.Delay(Slot)*FMath::Max(.35f,1-Sheet.Mod(2)-.05f*Sheet.Perk(1));
- }else if(Echo){EchoKey=-1;EchoLeft=0;}
- Repeating=Echo;Credited=ShootingVolley=Guard=false;
+ }
+ Credited=Guard=false;
  GuidedBranch=BranchMove=false;TravelAim={};
  P.SwingCarry=P.Mode==Strike&&P.Skill<0&&Slot<0?P.Alpha():1.f;
  BranchArt=P.Skill=Slot;Next=Prime=-1;Buffer=QueuedDraw=P.Charge=0;
@@ -47,17 +54,21 @@ void FRoadGame::MonkAttack(int Slot){
  if(!ClassicMonk())PlanStaffStride(*this);
  Target=P.Feet()+Dir(P.Yaw)*240;
  if(Slot<0){
-  static constexpr float Duration[]={.39f,.41f,.46f,.39f,.54f};
   static constexpr float Contact[]={.40f,.41f,.49f,.39f,.58f};
   const float Haste=FMath::Clamp(Sheet.Mod(3)+Sheet.WeaponTempo()+(Frenzy>0?.35f:0.f),0.f,1.1f);
-  const float Length=Duration[P.Variant]/(1.f+Haste/(1.f+.27f*Haste));
+  const float Length=StaffSeconds(P.Variant)/StaffTempo(Haste);
   P.Start(Strike,Length,Length*Contact[P.Variant]);
   Sound(TEXT("cut"),.26f);return;
  }
- const auto& Move=MonkArts[Slot];
+ const auto& Move=StaffMove(Slot);
  P.Start(Slot==0||Slot==4||Slot==8?Lunge:Strike,Move.Duration,Move.Contact*Move.Duration);
  if(Slot==0){
   P.Aim=Vault;
+  if(!ClassicMonk()){
+   PoleVault={};PoleVault.Waiting=true;
+   Sound(TEXT("jump"),.48f);
+   return;
+  }
   P.Stun=FMath::Max(P.Stun,.405f);
   Sound(TEXT("rush"),.52f);
  }else if(Slot==4||Slot==8){
@@ -138,7 +149,14 @@ void FRoadGame::MonkImpact(){
   }
  }
  if(K<0)return;
- if(K==7){
+ if(K==0&&!ClassicMonk()){
+  Sound(TEXT("club"),.75f);
+  Punch=FMath::Max(3.5f,Punch);Shake=FMath::Max(4.f,Shake);
+  for(int J=0;J<36;++J){
+   const V Ray=Dir(P.Yaw+10.f*J);
+   Sparks.Add({Origin+Up*16+Ray*24,Ray*760+Up*FMath::RandRange(75,220),Ink(J%2?"ffc868":"f27c32"),.31f,4.f,{}});
+  }
+ }else if(K==7){
   for(int J=-12;J<=12;++J){
    V Ray=Dir(P.Yaw+J*4.f);
    Sparks.Add({Origin+Up*105+Ray*76,Ray*1380,Tint,.37f,6.f,{}});

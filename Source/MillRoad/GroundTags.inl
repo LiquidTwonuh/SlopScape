@@ -74,9 +74,7 @@
       if(const auto* Power=Item.Legend()){
        Label(Power->Name,DetailX,Mid-16,16,Tone,0,true,Space-74);
        Label(Item.TypeName(),RightEdge-9,Mid-16,13,Dim,2,false,68);
-       const float MarkSpace=Item.Sigil?FMath::Min(85.f,Space*.4f):0.f;
-       Label(Power->Short,DetailX,Mid,14,Ivory,0,true,Space-MarkSpace);
-       if(Item.Sigil)Label(RuneNames[Item.Sigil],RightEdge-9,Mid,13,Gold,2,false,MarkSpace-6);
+       Label(Power->Short,DetailX,Mid,14,Ivory,0,true,Space);
       }else GearTitle(Item,DetailX,Mid-8,Space,16,16,Tone);
       Info=FString(Grades[Item.Quality])+TEXT("  ·  Lv ")+N(Item.Level);
       if(Item.Affix){

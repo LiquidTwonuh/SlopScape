@@ -57,9 +57,10 @@
     for(int J=0;J<7;J++)Btn(400+I*7+J,TEXT("Equip"),L+260+J*120,B,109,35,I==TrialTier&&J==TrialStyle,15);
    }
    Headline(TEXT("TRIAL WEAPONS    /    Level 99"),568);
-   Choice(1794,TEXT("Monk staff"),312,550,251,Trial&&Sheet.MonkStaff());
-   Choice(1795,TEXT("Assbringer"),577,550,251,Trial&&Sheet.AshBlade());
-   Choice(1505,TEXT("Mage & Ranger sets"),842,550,250);
+   Choice(1794,TEXT("Monk staff"),305,550,181,Trial&&Sheet.MonkStaff());
+   Choice(1795,TEXT("Assbringer"),498,550,181,Trial&&Sheet.AshBlade());
+   Choice(1796,TEXT("Frostborn"),691,550,181,Trial&&Sheet.FrostBlade());
+   Choice(1505,TEXT("Mage & Ranger sets"),884,550,208);
   }else if(PageIndex==1){
    Stepper(1610,TEXT("Level"),Sheet.Level,47,192,10);
    const int SelectedRank=LabState.EditMonkRank&&Sheet.MonkKnown()?Hero::MonkFamily:TrialStyle;
@@ -97,30 +98,26 @@
    for(int J=0;J<4;J++)Choice(1560+J,Grades[J],47+134*J,326,127,LabState.Rarity==J);
    Stepper(1670,TEXT("Item level"),LabState.Level,584,326,10);
    for(int J=0;J<5;J++)Choice(1570+J,J?Affixes[J]:TEXT("No affix"),47+212*J,371,202,LabState.Affix==J);
-   for(int J=0;J<7;J++)Choice(1580+J,J?RuneNames[J]:TEXT("No sigil"),47+151*J,416,144,LabState.Sigil==J);
    const Gear Preview=LabState.MakeGear(LabState.Slot,TrialTier,TrialStyle);
    const Col Tint=Ink(Palette[Preview.Quality]);
-   Box(L+47,T+465,656,82,Fade(Deep,.8f));
-   ItemArt(Preview,L+89,T+506,33,Tint);
+   Box(L+47,T+423,656,124,Fade(Deep,.8f));
+   Line(L+47,T+423,L+703,T+423,Tint,2);
+   ItemArt(Preview,L+99,T+485,39,Tint);
    const FString PreviewStats=FString::Printf(TEXT("%s   ·   Lv %d   ·   %d %s"),Grades[Preview.Quality],Preview.Level,Preview.Power,Preview.Slot==5?TEXT("damage"):TEXT("armor"));
-   FString Rolls=Preview.BonusText();
-   if(Preview.Sigil){
-    if(!Rolls.IsEmpty())Rolls+=TEXT("     /     ");
-    Rolls+=FString(RuneNames[Preview.Sigil])+(Preview.Quality==3?TEXT("   +2"):TEXT("   +1"));
-   }
+   const FString Bonus=Preview.BonusText();
    if(const auto* Power=Preview.Legend()){
-    Label(Power->Name,L+133,T+479,19,Tint,0,true,292);
-    Label(Preview.BaseTitle(),L+690,T+479,15,Dim,2,true,254);
-    Label(PreviewStats,L+133,T+499,15,Ivory,0,false,237);
-    if(!Rolls.IsEmpty())Label(Rolls,L+690,T+499,15,Leaf,2,false,309);
-    LegendText(Power->Perk,L+133,T+526,557,15);
+    Label(Power->Name,L+154,T+449,20,Tint,0,true,279);
+    Label(Preview.BaseTitle(),L+687,T+449,15,Dim,2,true,240);
+    Label(PreviewStats,L+154,T+479,16,Ivory,0,false,270);
+    if(!Bonus.IsEmpty())Label(Bonus,L+687,T+479,16,Leaf,2,false,250);
+    LegendText(Power->Perk,L+154,T+516,533,16);
    }else{
-    Label(Preview.Title(),L+133,T+483,20,Tint,0,true,557);
-    Label(PreviewStats,L+133,T+507,15,Ivory,0,false,557);
-    Label(Rolls.IsEmpty()?FString(TEXT("No bonuses")):Rolls,L+133,T+530,15,Rolls.IsEmpty()?Dim:Leaf,0,false,557);
+    Label(Preview.Title(),L+154,T+454,21,Tint,0,true,533);
+    Label(PreviewStats,L+154,T+487,16,Ivory,0,false,533);
+    Label(Bonus.IsEmpty()?FString(TEXT("No affix")):Bonus,L+154,T+517,16,Bonus.IsEmpty()?Dim:Leaf,0,false,533);
    }
-   Choice(1630,TEXT("Add to pack"),718,466,182);Choice(1631,TEXT("Equip now"),909,466,184);
-   Choice(1632,TEXT("Equip full set"),718,510,182);Choice(1633,TEXT("Clear test pack"),909,510,184);
+   Choice(1630,TEXT("Add to pack"),718,444,182);Choice(1631,TEXT("Equip now"),909,444,184);
+   Choice(1632,TEXT("Equip full set"),718,490,182);Choice(1633,TEXT("Clear test pack"),909,490,184);
    const Gear SetArmor=LabState.MakeGear(0,TrialTier,TrialStyle);
    const Gear SetWeapon=LabState.MakeGear(5,TrialTier,TrialStyle);
    FString Summary=FString::Printf(TEXT("Backpack   %d / %d      ·      Full set    %s %s armor + %s"),Sheet.PackUsed(),Hero::PackSize,SetArmor.Series(),SetArmor.FamilyName(),*SetWeapon.BaseTitle());

@@ -126,6 +126,7 @@ void FRoadGame::Change(int I,int D){
  }
 }
 void FRoadGame::SetPage(int P){
+ SwordPanel=0;
  if(P!=Journal)MasterDesk=-1;
  JournalHunt=-1;
  if(Menu==LastMasterPage&&P!=LastMasterPage)LastMasterExit();
@@ -156,10 +157,13 @@ void FRoadGame::SetPage(int P){
  if(P!=Play&&Units.Num()&&Units[0].Mode==Draw)Units[0].Start(Idle,1);
 }
 void FRoadGame::Button(int Id){
+ if(Menu==Journal&&Id>=9870&&Id<=9879){FrostButton(Id);return;}
+ if(Menu==Tree&&Id>=9830&&Id<=9835){SwordButton(Id);return;}
+ if(Menu==Training&&Id>=9800&&Id<=9815){TrainingButton(Id);return;}
  if(Menu==Tree&&Id>=9600&&Id<=9603){
   if(!Sheet.MonkKnown())return;
   if(Id==9600){
-   CancelDrag();FinishCapture();PickingArt=BindSlot=-1;KeyFeedback.Empty();MonkPage=!MonkPage;Buttons.Reset();
+   SwordPanel=0;CancelDrag();FinishCapture();PickingArt=BindSlot=-1;KeyFeedback.Empty();MonkPage=!MonkPage;Buttons.Reset();
   }else if(MonkPage&&Sheet.TrainMonk(Id-9601)){Sound(TEXT("point"));Save(false);}
   return;
  }
@@ -185,14 +189,15 @@ void FRoadGame::Button(int Id){
   if(BrowseStyle<0||BrowseStyle>=7)return;
   PickingArt=BindSlot=-1;
   if(BrowseStyle!=Sheet.Style()){
-   KeyFeedback=FString(TEXT("Equip "))+Styles[BrowseStyle]+TEXT(" to activate this aura.");
+   KeyFeedback=FString(TEXT("Equip "))+Styles[BrowseStyle]+TEXT(" to use this Unique.");
   }else if(Flying||AtSea||CampActive()||Units[0].Dead()){
-   KeyFeedback=TEXT("Auras are available on foot in solo play.");
+   KeyFeedback=TEXT("Unique abilities are available on foot in solo play.");
   }else if(Aura<0&&Mana<10){
-   KeyFeedback=TEXT("You need 10 MP to summon this aura.");
+   KeyFeedback=TEXT("You need 10 MP to activate this Unique.");
   }else{
+   const int PreviousAura=Aura;
    ToggleAura();
-   KeyFeedback=FString(Auras[BrowseStyle].Name)+(Aura<0?TEXT(" dismissed."):TEXT(" active."));
+   KeyFeedback=Aura==PreviousAura?Detail:FString(Auras[BrowseStyle].Name)+(Aura<0?TEXT(" dismissed."):TEXT(" active."));
   }
   return;
  }
@@ -212,6 +217,7 @@ void FRoadGame::Button(int Id){
   JournalTier=SelectedStory>=0?SelectedStory/10:Region;
   JournalNote.Empty();SetPage(Journal);
   if(TrackReef())JournalHunt=int(AshTracked());
+  else if(FrostTracked()){JournalHunt=2;JournalTier=3;}
   return;
  }
  if(Id==861){SetPage(Guild);return;}
@@ -373,7 +379,9 @@ void FRoadGame::DispatchKey(FKey K,int ActionId){
  if(Menu==Confirm){if(K==EKeys::Escape){Button(902);return;}if(K==EKeys::Enter){Button(901);return;}}
  else{
   if(K==EKeys::Escape||(ActionId==44&&(Menu==Play||(Menu==Pause&&!K.IsMouseButton())))){
+   if(Menu==Tree&&SwordPanel){SwordPanel=0;Buttons.Reset();return;}
    if(Menu==Bag&&Wardrobe){WearLook(7000);return;}
+   if(Menu==Play&&VaultAiming()){LowerVault();return;}
    if(Menu==Play&&TravelAim.Slot>=0){TravelAim={};Buffer=0;Next=Prime=-1;return;}
    if(Prime>=0&&Menu==Play){if(Next==Prime){Next=-1;Buffer=0;}Prime=-1;return;}
    if(Menu==Play&&Locked>0){Locked=-1;return;}

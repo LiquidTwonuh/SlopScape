@@ -45,7 +45,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("SmithyProof"))){
    const auto& G=Q.Pieces[Slot];
    const int Base=Slot==5?WeaponPower[T]:ArmorPower[T];
    Check(G.Slot==Slot&&G.Tier==T&&G.Power==Base&&G.Smithed&&G.Quality==1&&
-         G.Affix==SmithAffix&&!G.Sigil&&!G.Legend(),TEXT("preview identity or stat"));
+         G.Affix==SmithAffix&&!G.Legend(),TEXT("preview identity or stat"));
    Check(Slot==5?G.Style==SmithStyle:G.Family==SmithFamily,TEXT("wrong wardrobe or weapon"));
    Check(Q.BossPower[Slot]==Base+3,TEXT("boss floor preview"));
   }
@@ -191,7 +191,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("SmithyProof"))){
   for(int I=0;I<6&&Sheet.Items.IsValidIndex(I);++I){Button(200+I);Button(250);}
   for(int Slot=0;Slot<6;++Slot){
    const Gear& Piece=Sheet.Kit[Slot];
-   Check(Piece.Smithed&&Piece.Affix==2&&Piece.Quality==1&&!Piece.Sigil&&Piece.Tier==4&&
+   Check(Piece.Smithed&&Piece.Affix==2&&Piece.Quality==1&&Piece.Tier==4&&
          (Slot==5?Piece.Style==2:Piece.Family==1),TEXT("crafted piece equip"));
   }
   Check(FMath::IsNearlyEqual(Sheet.Mod(2),.028f*6,.00001f),TEXT("equipped cooldown bonus"));

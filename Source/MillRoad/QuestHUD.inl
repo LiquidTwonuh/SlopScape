@@ -37,6 +37,21 @@
    const int Priority=Returning?4:Speaking?3:Available&&OfferId==StoryId?2:Available?1:0;
    Marks.Add(FQuestMark{Pin,Tier,Role,Priority,D2,Returning,Speaking,Available});
   }
+  if(Bellfounder.Body&&Sheet.FrostJob<FrostDone){
+   const auto& Smith=Bellfounder;FVector2D Pin;
+   const double Gap=V::DistSquared(P.Feet(),Smith.Home);
+   if(Gap<1750.*1750.&&!Smith.Body->IsHidden()&&Visible(Eye,Smith.Home+Up*157)&&
+      Project(Smith.Home+Up*222,Pin)&&Pin.X>=24&&Pin.X<SX-24&&Pin.Y>=96&&Pin.Y<SY-195){
+    const bool Open=Sheet.FrostJob<=FrostLead,Ready=Sheet.FrostJob==FrostReturn;
+    Marks.Add(FQuestMark{Pin,3,9,Ready?4:1,Gap,Ready,!Open&&!Ready,Open});
+   }
+  }
+  if(Sheet.FrostJob==FrostBells&&V::DistSquared(P.Feet(),FrostRack)<1500.*1500.){
+   FVector2D At;
+   if(Project(FrostRack+Up*222,At)&&Visible(Eye,FrostRack+Up*176)){
+    Gem(At.X,At.Y,10,Deep,5);Gem(At.X,At.Y,10,Ink("8bdcda"),2);
+   }
+  }
   // On a crowded street reserve the nearest return or conversation first.
   Marks.Sort([](const FQuestMark& A,const FQuestMark& B){
    return A.Priority==B.Priority?A.Distance<B.Distance:A.Priority>B.Priority;
@@ -66,23 +81,25 @@
     Gem(A,B,8,Deep,5);
     Gem(A,B,8,Gold,2);
    }
-   if((Mark.Role==5||Mark.Role==8)&&B>188&&A>90&&A<SX-90&&(A<SX-432||B>TrackerTop+161)&&
+   if((Mark.Role==5||Mark.Role==8||Mark.Role==9)&&B>188&&A>90&&A<SX-90&&(A<SX-432||B>TrackerTop+161)&&
       (Video.ExploreHints==2||Mark.Distance<850.*850.)){
     Box(A-79,B-66,158,45,Fade(Deep,.85f));
-    Label(Tales::Resident(Mark.Tier,Mark.Role),A,B-53,16,Ivory,1,true);
-    Label(Mark.Role==8?TEXT("THE KING'S SHARE"):TEXT("S L A Y E R    M A S T E R"),A,B-33,11,Gold,1,true);
+    Label(Mark.Role==9?FString(TEXT("Edda")):Tales::Resident(Mark.Tier,Mark.Role),A,B-53,16,Ivory,1,true);
+    Label(Mark.Role==9?TEXT("BELLFOUNDER"):Mark.Role==8?TEXT("THE KING'S SHARE"):TEXT("S L A Y E R    M A S T E R"),A,B-33,11,Gold,1,true);
    }
   }
  }
  if(ShowJournal&&TrackReef()){
 #include "SecretTracker.inl"
- }else if(ShowStory){
-  const int Stage=Tales::State(*this,StoryId);
-  const Col Hue=Stage==4?Leaf:Stage?Ink("8bdcda"):Gold;
-  const V Delta=Tales::Destination(*this,StoryId)-P.Feet();
-  const FString Goal=Tales::Instruction(*this,StoryId);
-  const FString Phase=Stage==0?FString(TEXT("NOT STARTED")):Stage==4?FString(TEXT("READY TO TURN IN")):
-    TEXT("ACTIVE    /    STEP ")+N(Stage)+TEXT(" OF ")+N(Tales::Count(StoryId));
+ }else if(ShowStory||(ShowJournal&&FrostTracked())){
+  const bool Frost=FrostTracked();
+  const int Stage=Frost?Sheet.FrostJob-1:Tales::State(*this,StoryId);
+  const bool Ready=Frost?Sheet.FrostJob==FrostReturn:Stage==4;
+  const Col Hue=Ready?Leaf:Stage?Ink("8bdcda"):Gold;
+  const V Delta=(Frost?FrostTarget():Tales::Destination(*this,StoryId))-P.Feet();
+  const FString Goal=Frost?FrostGoal():Tales::Instruction(*this,StoryId);
+  const FString Phase=Stage==0?FString(TEXT("NOT STARTED")):Ready?FString(TEXT("READY TO TURN IN")):
+    TEXT("ACTIVE    /    STEP ")+N(Stage)+TEXT(" OF ")+N(Frost?2:Tales::Count(StoryId));
   const float A=SX-344,B=TrackerTop;
   // One current objective, split between words on narrower displays.
   const auto Face=Typeface(15,false);
@@ -94,7 +111,7 @@
   Box(A,B,317,Height,Fade(Deep,.86f));
   Line(A+1,B,A+1,B+Height,Hue,2.5f);
   Label(Phase,A+14,B+17,14,Hue,0,true,205);
-  Label(Tales::Jobs[StoryId].Title,A+14,B+40,18,Ivory,0,true,286);
+  Label(Frost?TEXT("The Last Casting"):Tales::Jobs[StoryId].Title,A+14,B+40,18,Ivory,0,true,286);
   Label(N(FMath::RoundToInt(Delta.Size()*.01))+TEXT(" m"),A+276,B+17,14,Ivory,2,true,52);
   const V Bearing=Dir(Delta.Rotation().Yaw-Yaw);
   for(float Sign:{-1.f,1.f}){

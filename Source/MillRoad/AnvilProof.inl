@@ -23,10 +23,10 @@ if(FParse::Param(FCommandLine::Get(),TEXT("AnvilProof"))){
          Sheet.Trades[5]==TradeGate(3)+150&&!Sheet.Cargo[8],TEXT("saved order and supplies"));
    if(Sheet.Items.Num()==2){
     Sheet.Kit[2]=Sheet.Items[0];Sheet.Items.RemoveAt(0);
-    Sheet.Kit[2].Power+=2;Sheet.Kit[2].Sigil=3;
+    Sheet.Kit[2].Power+=2;Sheet.Kit[2].Affix=3;
     Save(false);Sheet=Hero();Save(true);
     Check(Sheet.Kit[2].Smithed&&Sheet.Kit[2].Power==16&&!Sheet.Kit[2].CanImprove(99)&&
-          Sheet.Kit[2].Sigil==3&&Sheet.Items.Num()==1&&Sheet.Items[0].CanImprove(99),TEXT("worn lining after reload"));
+          Sheet.Kit[2].Affix==3&&Sheet.Items.Num()==1&&Sheet.Items[0].CanImprove(99),TEXT("worn lining after reload"));
    }
   }
   SetPage(Play);Move(0,-5.8f,0);ToastTime=0;Zoom=225;Pitch=-14;
@@ -35,7 +35,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("AnvilProof"))){
   for(int I=0;I<7;I++)DropSupply(I,3,Here);
   DropGear(31,Here,true);
   DropSupply(13,4,Here);
-  Workshop Staff;Staff.Rarity=3;Staff.Level=28;Staff.Affix=1;Staff.Sigil=3;
+  Workshop Staff;Staff.Rarity=3;Staff.Level=28;Staff.Affix=1;
   DropGear(28,Here,true);Loot.Last().Item=Staff.MakeGear(5,2,2);DressDrop(Loot.Last());
   FocusDrop=-1;
   const GroundPile Close(*this);

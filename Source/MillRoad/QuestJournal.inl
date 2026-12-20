@@ -13,13 +13,14 @@
  const bool AtGiver=(Returning||Stage==0)&&!Sealed&&QS::NearGiver(*this,Viewed);
  const bool IsPinned=Pinned==Viewed;
  const bool Choosing=Underway&&Entry.Steps[Stage-1].Kind==QS::Action::Choose&&QS::AtSite(*this,Viewed);
- const bool ReadHunt=JournalHunt>=0&&HuntVisible(JournalHunt==1);
+ const bool ReadFrost=JournalHunt==2&&FrostVisible();
+ const bool ReadHunt=ReadFrost||((JournalHunt==0||JournalHunt==1)&&HuntVisible(JournalHunt==1));
 
  // A thin bookmark under a district stays visible while browsing elsewhere.
  for(int I=0;I<7;++I){
   const float X0=Left+151*I;
   Btn(3000+I,Regions[I],X0,T+133,145,36,I==District,15);
-  if(Pinned>=0&&Pinned/10==I){
+  if((Pinned>=0&&Pinned/10==I)||(I==3&&FrostTracked())){
    Line(X0+51,T+171,X0+94,T+171,CurrentInk,2);
    Gem(X0+72,T+171,4,CurrentInk,2);
   }
@@ -88,7 +89,9 @@
   Label(Text.Left(Cut),Inset,MidY-12,Size,Tone,0,false,Width);
   Label(Text.Mid(Cut+1),Inset,MidY+12,Size,Tone,0,false,Width);
  };
- if(ReadHunt){
+ if(ReadFrost){
+#include "FrostJournal.inl"
+ }else if(ReadHunt){
 #include "HuntJournal.inl"
  }else{
  // An atlas detail of the home district with the dialogue's copper mill seal.
@@ -186,6 +189,7 @@
  const bool ShowJump=Pinned>=0&&Pinned!=Viewed;
  if(!ReadHunt&&Pinned>=0&&(Trial||ShowJump||AtGiver||Choosing))FooterBtn(3500,TEXT("Untrack"),117);
  if(ShowJump&&!ReadHunt)FooterBtn(3100+Pinned,TEXT("View tracked"),142);
+ if(FrostVisible())FooterBtn(9870,TEXT("Frostborn"),114,ReadFrost);
  if(HuntVisible(true))FooterBtn(9673,TEXT("Heart of Adamant"),161,JournalHunt==1);
  if(HuntVisible(false))FooterBtn(9672,TEXT("One Last Hunt"),148,JournalHunt==0);
  const float FooterWidth=FooterEdge-Left-32;
@@ -197,7 +201,10 @@
  const FString Footer=!JournalNote.IsEmpty()?JournalNote:Entry.Main?MainProgress:Pinned>=0?
    FString(TEXT("Tracking    /    "))+Regions[Pinned/10]+TEXT("    /    ")+QS::Jobs[Pinned].Title:
    FString(Regions[District])+TEXT("    /    ")+N(RegionFinished)+TEXT(" of 10 quests completed");
- if(TrackReef()){
+ if(FrostTracked()){
+  Label(TEXT("THE LAST CASTING    /    TRACKED"),Left+18,T+629,14,Gold,0,true,FooterWidth);
+  Label(FrostGoal(),Left+18,T+651,17,Ivory,0,true,FooterWidth);
+ }else if(TrackReef()){
   Label(AshTracked()?TEXT("ADAMANT    /    TRACKED"):TEXT("ONE LAST HUNT    /    TRACKED"),Left+18,T+629,14,Gold,0,true,FooterWidth);
   Label(ReefGoal(),Left+18,T+651,17,Ivory,0,true,FooterWidth);
  }else Label(ReadHunt?FString(TEXT("Select a quest on the left to return.")):Footer,Left+18,T+641,16,JournalNote.IsEmpty()?Dim:Gold,0,true,FooterWidth);

@@ -238,9 +238,9 @@ bool FRoadGame::WeaponProof(){
  Check(P.Variant==0&&P.Clock==0&&P.SwingCarry<1.f,TEXT("greatsword wrapped to opener"));
  if(Ripples.Num()==3){
   Place(2,Ripples[1].Spot);
-  RuneTick(.09f);
+  ChainTick(.09f);
   Check(Ripples.Num()==2&&Units[2].HP==Units[2].Max,TEXT("Landslide early hit"));
-  RuneTick(.10f);
+  ChainTick(.10f);
   Check(Ripples.Num()==1&&Units[2].HP<Units[2].Max,TEXT("Landslide travel and damage"));
  }
  // An art breaks this chain. A weapon change at the end of a later

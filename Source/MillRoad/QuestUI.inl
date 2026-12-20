@@ -76,7 +76,6 @@
  }
  for(int J=0;J<5;J++){
   int JobId=District*5+J;
-  int Sigil=1+(District*3+J-2)%6;
   bool BossJob=J>=2;
   bool Eligible=(!BossJob||Permitted)&&Rank>=TaskLevel(JobId);
   const auto Terms=Slayer::Terms(*this,JobId);
@@ -84,12 +83,12 @@
   bool Slain=BossJob&&(Book[QSlain]&(1<<(District*3+J-2)));
   float B=T+270+J*53;
   Box(RightPane+12,B,554,49,Active?Ink("244335"):Ink("242322"));
-  Box(RightPane+12,B,3,49,Active?Leaf:BossJob?Ink(RuneColors[Sigil]):Bronze);
+  Box(RightPane+12,B,3,49,Active?Leaf:BossJob?Gold:Bronze);
   Label(TaskName(JobId),RightPane+27,B+15,16,Slain?Gold:Ivory,0,true);
   const FString Quantity=Active?N(TaskGoal(Order)):Terms.Min==Terms.Max||Slayer::FirstHunt(*this,JobId)?N(Terms.Min):N(Terms.Min)+TEXT("–")+N(Terms.Max);
   FString Desc=Quantity+(Quantity==TEXT("1")?TEXT(" kill    ·    "):TEXT(" kills    ·    "))+N(Terms.XP)+TEXT(" XP each");
   if(BossJob&&(Book[QTrophies]&Slayer::Seal(JobId)))Desc+=TEXT("    ·    Seal");
-  Label(Desc,RightPane+27,B+35,13,BossJob?Ink(RuneColors[Sigil]):Dim);
+  Label(Desc,RightPane+27,B+35,13,BossJob?Gold:Dim);
   if(BossJob)Btn(3030+J-2,Trial?TEXT("Travel"):TEXT("Locate"),RightPane+288,B+9,99,31,Book[QTrack]==15+District*3+J-2,14);
   if(Active)Label(Completed?TEXT("Complete"):N(Book[QProgress])+TEXT(" / ")+N(TaskGoal(Order)),RightPane+547,B+25,16,Leaf,2,true);
   else if(!Eligible){

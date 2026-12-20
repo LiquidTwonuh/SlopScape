@@ -10,7 +10,6 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GuideProof"))){
  auto Reset=[&](int Family){
   TrialBuild(6,Family);Sandbox.Freeze=Sandbox.Immortal=true;
   Move(0,1,135);Pitch=-9;Zoom=465;ToastTime=0;
-  for(auto& Item:Sheet.Kit)Item.Sigil=0;
   StartSpot=Units[0].Feet();
  };
  auto Shot=[&](int Number){

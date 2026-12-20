@@ -17,7 +17,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("RateProof"))){
   LoadKeys(true);Held.Reset();TrialBuild(0,Family);Move(0,-5.8f,0);Pitch=30;
   Sandbox.Freeze=Sandbox.Immortal=true;Sandbox.Instant=false;
   Frenzy=Fast?6:0;
-  for(auto& Item:Sheet.Kit){Item.Sigil=0;Item.Affix=Fast?3:0;Item.Quality=Fast?4:0;}
+  for(auto& Item:Sheet.Kit){Item.Affix=Fast?3:0;Item.Quality=Fast?4:0;}
   Sheet.Training[Family]=Fast?Hero::PracticeAt(99):0;
   Starts=0;Previous=Units[0].LastSwing;Shortest=100;
   Check(BoltLock==0&&!QueuedDraw,TEXT("clean trial"));

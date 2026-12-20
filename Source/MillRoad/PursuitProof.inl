@@ -53,11 +53,9 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("PursuitProof"))){
  // the isolated hit cases. Stay put until both arrows have had time
  // to connect, so retreat alone cannot account for the response.
  if(Scenario==7){
-  // Test two deliberate Quickdraw releases, without a sigil volley
-  // counting as the second hit or a full-draw slow negating the chase.
+  // Test two deliberate Quickdraw releases without a full-draw slow negating the chase.
   if(!T){
    Aura=4;Sheet.Nodes[4]=3;
-   Sheet.Kit[0].Sigil=Sheet.Kit[1].Sigil=0;
   }
   if(T<90){
    const V Aim=Foe.Feet()+Up*100-P.Feet()-Up*150;

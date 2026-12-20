@@ -1,7 +1,10 @@
 {
- static const FLinearColor Solar=Ink("ffbc44"),WhiteHot=Ink("fffbc6"),Ice=Ink("8deeff"),
-  Cinder=Ink("ff541c"),Moss=Ink("a9f677"),Venom=Ink("71ff88"),
-  Onyx=Ink("bf77ff"),Blood=Ink("ff3667"),Soul=Ink("42ffbd"),Ivory=Ink("fff4dc");
+ const bool WinterSteel=Sheet.FrostBlade();
+ const auto Solar=WinterSteel?Rime:Ink("ffbc44"),WhiteHot=WinterSteel?Snow:Ink("fffbc6"),
+  Cinder=WinterSteel?Ink("50b5ff"):Ink("ff541c"),Blood=WinterSteel?Ink("83f6ff"):Ink("ff3667"),
+  Soul=WinterSteel?Snow:Ink("42ffbd");
+ static const FLinearColor Ice=Ink("8deeff"),Moss=Ink("a9f677"),Venom=Ink("71ff88"),
+  Onyx=Ink("bf77ff"),Ivory=Ink("fff4dc");
  const bool Fine=Video.Effects>=2;
  // Broad cutting stroke with a bright leading edge and feathered ends.
  auto Slice=[&](V At,V Look,V Cross,float R,float Start,float Length,FLinearColor HueArt,float Strength){
@@ -74,7 +77,7 @@
     V Ray=Dir(Echo.Yaw+J*360.f/Spikes);
     const V To=At+Ray*(Radius*(.64+.26*C(J*7))*KickArc);
     V Tip=To+Ray*45+Up*(Height*(.72+.25*C(J*17))*(1-T*.6));
-    BrushAt(Fire,(To+Tip)*.5,Tip-To,27,V::Dist(Tip,To),H,Fade*.87,J+Age*5);
+    BrushAt(WinterSteel?Glass:Fire,(To+Tip)*.5,Tip-To,27,V::Dist(Tip,To),H,Fade*.87,J+Age*5);
     if(Fine&&J%3==0)Star(Tip,10,H,Fade);
    }
   };
@@ -96,7 +99,7 @@
     V Ray=Dir(Echo.Yaw+J*360.f/Petals+Age*57);
     V Origin=At+Ray*(Width*(Inward?1-Phase:Phase)*.82);
     V Tip=Origin+Ray*(Inward?-47:47)+Up*Height*(.45+.55*S(Phase*PI));
-    BrushAt(Fire,(Origin+Tip)*.5,Tip-Origin,Width*.12,Height*.84,H,Fade*S(Phase*PI),J+Age*4);
+    BrushAt(WinterSteel?Glass:Fire,(Origin+Tip)*.5,Tip-Origin,Width*.12,Height*.84,H,Fade*S(Phase*PI),J+Age*4);
     DotAt(Glint,Tip,18,H,Fade*S(Phase*PI));
    }
   };
@@ -104,7 +107,7 @@
    for(int J=0;J<7;J++){
     V Ray=Dir(J*360.f/7+Time*122);
     V Base=At+Ray*Radius;
-    BrushAt(Fire,Base+Up*Height*.41,Up-Ray*.17,Radius*.6,Height*(.53+.21*C(J*17)),H,.69*Power,J+Age*4);
+    BrushAt(WinterSteel?Glass:Fire,Base+Up*Height*.41,Up-Ray*.17,Radius*.6,Height*(.53+.21*C(J*17)),H,.69*Power,J+Age*4);
    }
    Stroke(At,At+Up*Height,Radius*.46,WhiteHot,.89f*Power);
    Star(At+Up*56,Radius,H,Power);

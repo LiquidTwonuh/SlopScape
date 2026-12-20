@@ -32,7 +32,6 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("ArcaneReel"))){
    SetPage(Bag);Button(7000);Button(7001);Button(7016);SetPage(Play);
   }
   if(auto* Hud=PC->GetHUD())Hud->bShowHUD=Take>=3;
-  for(auto& Item:Sheet.Kit)Item.Sigil=0;
   Sheet.Nodes[ReelStyle[Take]]=0;
   P.Posed=false;ToastTime=0;BoltLock=0;
   if(Take==3){Move(0,1,135);Pitch=-19;Zoom=465;}
