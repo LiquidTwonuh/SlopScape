@@ -2,6 +2,10 @@
 // Drive the actual input bar and let Update own simulation and hit stop.
 // One uninterrupted chain, ten distinct arts and a guard with no attacker.
 if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
+ // Test() runs before GameTick. The observed motion belongs to the
+ // preceding frame even when a variable-rate proof is requested.
+ static float PriorStep=0.f;
+ const float AppliedStep=PriorStep;PriorStep=LastDt;
  if(Frame<5)return;
  constexpr int Swings=6,BeatFrames=46,ArtFrames=80,ArtStart=5+Swings*BeatFrames;
  const bool Basic=Frame<ArtStart;
@@ -13,13 +17,14 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
  static int Errors=0,Captures=0,PriorHits=0;
  static bool Contact=false,Taken=false;
  static float PriorClock=0,CostStart=0,BaseTempo=1;
+ static V StepStart;
  auto Check=[&](bool Good,const TCHAR* Name){
   if(!Good){++Errors;ROAD_LOG(Error,TEXT("ROAD monk frame %d action=%d failed %s"),Frame,Skill,Name);}
  };
  if(Frame==5){
   LoadKeys(true);TrialBuild(0,0);Sandbox.Freeze=true;Sandbox.Immortal=false;Sandbox.PreviewSkills=false;
   for(auto& Piece:Sheet.Kit){Piece.Affix=0;Piece.Sigil=0;}
-  Sheet.Nodes[0]=0;Sheet.Training[0]=0;
+  Sheet.Nodes[0]=0;Sheet.MonkTraining=0;
   Sheet.Kit[5].Quality=3;Sheet.Kit[5].Relic=LegendId::SloppyToppy;Sheet.Marks|=Hero::StaffGiven;
   for(int I=0;I<3;++I)Check(Sheet.TrainMonk(I),TEXT("training"));
   // A rearranged greatsword bar must not remap the staff.
@@ -54,14 +59,15 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
   Move(0,1,135);PriorHits=TestHits=0;ToastTime=0;Locked=1;
   Mana=Skill==5?20.f:100.f;Stamina=20;Contact=Taken=false;PriorClock=0;
   Foe.Body->GetCharacterMovement()->DisableMovement();Foe.Body->SetActorHiddenInGame(false);
-  const double Distance=Skill==0?535.:Skill==1?300.:Skill==6?350.:178.;
+  const double NewRange=Skill==3?335.:Skill==4?405.:Skill==8?568.:Skill==9?385.:178.;
+  const double Distance=Skill==0?535.:Skill==1?300.:Skill==6?350.:ClassicMonk()?178.:NewRange;
   const V Here=Ground(PlayerUnit.Feet()+Axis*Distance);
   Foe.Body->SetActorLocation(Here+Up*Foe.Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(),false,nullptr,ETeleportType::TeleportPhysics);
   Foe.Start(Idle,1);Foe.Yaw=-45;Foe.Max=Foe.HP=50000;Foe.Poison=Foe.SunBurn=0;Foe.Venom=0;
   PlayerUnit.HP=.5f*PlayerUnit.Max;
  }
  if(T==3){
-  CostStart=Mana;
+  CostStart=Mana;StepStart=PlayerUnit.Feet();
   const float Haste=FMath::Clamp(Sheet.Mod(3)+Sheet.WeaponTempo()+(Frenzy>0?.35f:0.f),0.f,1.1f);
   BaseTempo=1.f+Haste/(1.f+.27f*Haste);
  }
@@ -87,14 +93,15 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
   Check(MonkCounter>0&&PlayerUnit.HP==PlayerUnit.Max*.5f,TEXT("guard caught incoming hit"));
  }
  if(T>=4&&Attacking){
-  Check(PlayerUnit.Clock>=PriorClock&&PlayerUnit.Clock-PriorClock<LastDt+.0002f,TEXT("clock advanced at most once per update"));
+  Check(PlayerUnit.Clock>=PriorClock&&PlayerUnit.Clock-PriorClock<AppliedStep+.0002f,TEXT("clock advanced at most once per update"));
   PriorClock=PlayerUnit.Clock;
   Check(PlayerUnit.MonkMesh&&PlayerUnit.MonkMesh->IsVisible()&&!PlayerUnit.MonkMesh->GetComponentTransform().ContainsNaN(),TEXT("visible finite staff pose"));
   Check(PlayerUnit.LastPosedFrame==Frame-1,TEXT("pose refreshed on combat frame"));
   if(!PlayerUnit.Hit)Check(!TestHits,TEXT("no damage in windup"));
   if(PlayerUnit.Hit&&!Contact){
    Contact=true;
-   Check(PlayerUnit.Clock>=PlayerUnit.Impact&&PlayerUnit.Clock<PlayerUnit.Impact+LastDt+.0002f,TEXT("first impact window"));
+   Check(PlayerUnit.Clock>=PlayerUnit.Impact&&PlayerUnit.Clock<PlayerUnit.Impact+AppliedStep+.0002f,TEXT("first impact window"));
+   if(Skill==0)ROAD_LOG(Display,TEXT("ROAD vault lane=%.1f moved=%.1f separation=%.1f"),PlayerUnit.Aim.Size2D(),V::Dist2D(StepStart,PlayerUnit.Feet()),V::Dist2D(Foe.Feet(),PlayerUnit.Feet()));
    Check(TestHits==(Skill==5||Empty?0:1),TEXT("first contact count"));
    if(Skill==5)Check(Mana>=CostStart+32&&Stamina>=45,TEXT("inner fire restores both resources"));
   }
@@ -102,7 +109,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
    Check(TestHits==PriorHits+1,TEXT("no duplicate hit on a single frame"));
    if(PriorHits){
     const float When=Skill==1?.56f:Skill==3?PlayerUnit.Duration*(PriorHits==1?.48f:.72f):PlayerUnit.Duration*.66f;
-    Check(PlayerUnit.Clock>=When&&PlayerUnit.Clock<When+LastDt+.0002f,TEXT("follow-up contact timing"));
+    Check(PlayerUnit.Clock>=When&&PlayerUnit.Clock<When+AppliedStep+.0002f,TEXT("follow-up contact timing"));
    }
   }
   PriorHits=TestHits;
@@ -122,10 +129,18 @@ if(FParse::Param(FCommandLine::Get(),TEXT("MonkProof"))){
   if(Skill==9)Check(TestHits==3&&Foe.SunBurn>0&&Foe.SunBurn<=1.5f,TEXT("two direct hits plus one burn tick"));
   else Check(TestHits==Expected,TEXT("no late extra strikes"));
   if(Skill==0)Check(((PlayerUnit.Feet()-Foe.Feet())|Axis)>60,TEXT("vault clears target"));
+  if(!ClassicMonk()&&((!Basic&&(Skill==3||Skill==4||Skill==7||Skill==8||Skill==9))||(Basic&&Index==4))){
+   const double Advance=(PlayerUnit.Feet()-StepStart)|Axis;
+   const double Clearance=(Foe.Feet()-PlayerUnit.Feet())|Axis;
+   Check(Advance>15&&Clearance>48,TEXT("staff advances without passing through the target"));
+   ROAD_LOG(Display,TEXT("ROAD monk travel art=%d distance=%.1f clearance=%.1f"),Skill,Advance,Clearance);
+  }
   if(Skill==2&&!Empty)Check(PlayerUnit.HP>=PlayerUnit.Max*.529f,TEXT("successful counter restores life"));
   ROAD_LOG(Display,TEXT("ROAD monk %s %d hits=%d expected=%d ticks=%d"),Basic?TEXT("basic"):TEXT("skill"),Index+1,PriorHits,Expected,TestHits-PriorHits);
   if(Empty){
    Check(PlayerUnit.HP==PlayerUnit.Max*.5f,TEXT("empty guard gives no healing"));
+   Check(Sheet.MonkTraining>0&&Sheet.Training[0]==Hero::PracticeAt(2)&&Sheet.Training[2]==0,TEXT("hits train battle staff only"));
+   ROAD_LOG(Display,TEXT("ROAD battle staff earned %d sword %d staves %d"),Sheet.MonkTraining,Sheet.Training[0],Sheet.Training[2]);
    Sheet.Kit[5].Quality=1;Sheet.Kit[5].Relic=LegendId::None;Sync();
   }
  }

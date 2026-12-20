@@ -1,5 +1,5 @@
  case LegendId::SloppyToppy:
- case LegendId::Ashbringer:{
+ case LegendId::Assbringer:{
   const bool Staff=Relic->Id==LegendId::SloppyToppy;
   const float CoalPulse=Sat(.72f+.2f*S(4.8f*T)+.08f*C(10.9f*T));
   const auto White=Ink("fff4ba"),Blood=Ink("fa2906");

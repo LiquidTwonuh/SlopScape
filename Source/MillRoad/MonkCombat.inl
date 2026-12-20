@@ -1,5 +1,6 @@
 // Included by Gameplay.cpp. A tap pays once for the complete staff art.
 // The five staff basics and ten staff arts have independent hit clocks.
+#include "MonkTravel.inl"
 void FRoadGame::MonkAttack(int Slot){
  if(Slot>=10||!Sheet.MonkStaff())return;
  const bool Echo=Slot>=0&&EchoKey==Slot&&EchoLeft>0;
@@ -43,6 +44,7 @@ void FRoadGame::MonkAttack(int Slot){
  Beats=0;P.LastSwing=Time;
  SweepHits.Reset();DashFoe.Reset();DashPower=MonkCounter=0;
  P.Yaw=Slot==0&&!Vault.IsNearlyZero()?Vault.Rotation().Yaw:Facing;
+ if(!ClassicMonk())PlanStaffStride(*this);
  Target=P.Feet()+Dir(P.Yaw)*240;
  if(Slot<0){
   static constexpr float Duration[]={.39f,.41f,.46f,.39f,.54f};
@@ -59,9 +61,11 @@ void FRoadGame::MonkAttack(int Slot){
   P.Stun=FMath::Max(P.Stun,.405f);
   Sound(TEXT("rush"),.52f);
  }else if(Slot==4||Slot==8){
-  const float Reach=Slot==4?237.f:386.f;
-  P.Aim=ClassicTravel()?Dir(Facing)*Reach:Flat(TravelRay(*this,0,0,Reach)-Start).GetClampedToMaxSize(Reach);
-  if(!P.Aim.IsNearlyZero())P.Yaw=P.Aim.Rotation().Yaw;
+  if(ClassicMonk()){
+   const float Reach=Slot==4?237.f:386.f;
+   P.Aim=ClassicTravel()?Dir(Facing)*Reach:Flat(TravelRay(*this,0,0,Reach)-Start).GetClampedToMaxSize(Reach);
+   if(!P.Aim.IsNearlyZero())P.Yaw=P.Aim.Rotation().Yaw;
+  }
   Sound(TEXT("rush"),.44f);
  }else Sound(Slot==2||Slot==5?TEXT("shield"):TEXT("cut"),.35f);
 }

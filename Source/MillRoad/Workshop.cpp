@@ -108,6 +108,7 @@ void FRoadGame::SandboxButton(int Id){
    }
    Sheet.Kit[5]=Sheet.Items.Pop(EAllowShrinking::No);
    Sheet.Marks=Sword?Hero::AshGiven:Hero::StaffGiven;
+   if(!Sword){Sheet.Training[0]=0;Sheet.MonkTraining=Hero::PracticeAt(99);}
    DirtyPortrait=true;
   }
   Sync();Units[0].HP=Units[0].Max;Stamina=Sheet.Stamina();
@@ -116,12 +117,13 @@ void FRoadGame::SandboxButton(int Id){
   if(Adamant)Notice(TEXT("Mirror Atoll"),KeyText(10)+TEXT("    Ring the drowned bell    /    Saving off"),4);
   if(WeaponTrial){
    Pose(Units[0],0);
-   Notice(Id==1794?TEXT("Monk staff    /    Level 99"):TEXT("Bell sword    /    Level 99"),
+   Notice(Id==1794?TEXT("Monk staff    /    Level 99"):TEXT("Assbringer    /    Level 99"),
           KeyText(36)+TEXT("    Talents        ")+KeyText(40)+TEXT("    Restore character    /    Saving off"),4);
   }
   return;
  }
- if(Id>=1520&&Id<1534){TrialStyle=(Id-1520)%7;return;}
+ if(Id==1527&&LabState.Page==1){LabState.EditMonkRank=Sheet.MonkKnown();return;}
+ if(Id>=1520&&Id<1534){LabState.EditMonkRank=false;TrialStyle=(Id-1520)%7;return;}
  if(Id>=1540&&Id<1547){TrialTier=Id-1540;return;}
  if(Id>=1550&&Id<1556){LabState.Slot=Id-1550;return;}
  if(Id>=1780&&Id<1783){LabState.Family=Id-1780;return;}
@@ -166,9 +168,9 @@ void FRoadGame::SandboxButton(int Id){
  }
  if((Id>=1620&&Id<1626)||(Id>=1730&&Id<1736)){
   constexpr int Step[]={-5,-1,1,5,-99,99};
-  int Family=Id>=1730?7:TrialStyle;
+  int Family=Id>=1730?7:LabState.EditMonkRank&&Sheet.MonkKnown()?Hero::MonkFamily:TrialStyle;
   if(Family!=7)LabState.PreviewSkills=false;
-  auto& XP=Family==7?Sheet.ShieldTraining:Sheet.Training[Family];
+  auto& XP=Sheet.PracticeXP(Family);
   int Rank=FMath::Clamp(Sheet.RankOf(Family)+Step[Id-(Family==7?1730:1620)],1,99);
   XP=Hero::PracticeAt(Rank);
  }
@@ -236,6 +238,6 @@ void FRoadGame::SandboxButton(int Id){
   }
  }
  if(Id>=1710&&Id<1714){LaunchShip(Id-1710);return;}
- if(Id==1720){LabState.PreviewSkills=false;Sheet.ShieldTraining=Hero::PracticeAt(99);for(int& N:Sheet.Training)N=Hero::PracticeAt(99);LabNote=TEXT("All weapons and shields at rank 99");}
- if(Id==1721){LabState.PreviewSkills=false;Sheet.ShieldTraining=0;for(int& N:Sheet.Training)N=0;LabNote=TEXT("All weapons and shields at rank 1");}
+ if(Id==1720){LabState.PreviewSkills=false;Sheet.ShieldTraining=Hero::PracticeAt(99);if(Sheet.MonkKnown())Sheet.MonkTraining=Hero::PracticeAt(99);for(int& N:Sheet.Training)N=Hero::PracticeAt(99);LabNote=TEXT("All weapons and shields at rank 99");}
+ if(Id==1721){LabState.PreviewSkills=false;Sheet.ShieldTraining=Sheet.MonkTraining=0;for(int& N:Sheet.Training)N=0;LabNote=TEXT("All weapons and shields at rank 1");}
 }

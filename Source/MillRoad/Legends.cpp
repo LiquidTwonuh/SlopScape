@@ -38,7 +38,7 @@ const LegendInfo* Gear::Legend()const{
  // Unique quest relics do not enter the random loot or crafting catalogue.
  static constexpr LegendInfo Staff={LegendId::SloppyToppy,5,0,TEXT("Sloppy Toppy"),TEXT("Monk"),
   TEXT("Two-handed battle staff. Ten monk arts. Open Talents for the monk path."),"dcb796"};
- static constexpr LegendInfo Sword={LegendId::Ashbringer,5,0,TEXT("Ashbringer"),TEXT("Heart of Adamant"),
+ static constexpr LegendInfo Sword={LegendId::Assbringer,5,0,TEXT("Assbringer"),TEXT("Heart of Adamant"),
   TEXT("Two-handed greatsword. The steel still rings with the last note of Garran's bell."),"ffb464"};
  if(Relic==Sword.Id)return Matches(Sword,*this)?&Sword:nullptr;
  if(Relic==Staff.Id)return Matches(Staff,*this)?&Staff:nullptr;
@@ -59,7 +59,7 @@ void Gear::AssignLegend(FRandomStream* Dice){
  }
 }
 bool Hero::Wears(LegendId Id)const{
- if(Id==LegendId::Ashbringer)return AshBlade();
+ if(Id==LegendId::Assbringer)return AshBlade();
  if(Id==LegendId::SloppyToppy)return MonkStaff();
  for(const auto& Entry:Catalogue)if(Entry.Id==Id)return Kit[Entry.Slot].Legend()==&Entry;
  return false;

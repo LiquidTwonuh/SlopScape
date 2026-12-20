@@ -1,6 +1,5 @@
 // The bound weapon exposes its own bar without rewriting sword loadouts.
 if(Sheet.MonkKnown()){
- if(!MonkPage)Btn(9600,TEXT("Monk arts"),M+580,VCenter-437,130,36,true,16);
  if(MonkPage){
   const Col Jade=Ink("8fdcbe"),Rule=Ink("665137");
   const bool Equipped=Sheet.MonkStaff();
@@ -8,8 +7,11 @@ if(Sheet.MonkKnown()){
   Box(L+48,T+26,78,78,Rule);
   if(Host->StaffIcon)H->DrawTexture(Host->StaffIcon,(L+49)*K,(T+27)*K,76*K,76*K,0,0,1,1);
   Label(Equipped?TEXT("MONK ARTS    /    EQUIPPED"):TEXT("MONK ARTS    /    EQUIP STAFF TO USE"),L+149,T+44,13,Equipped?Jade:Dim,0,true);
-  Label(TEXT("Sloppy Toppy"),L+148,T+80,34,Ivory,0,true);
-  Label(N(Sheet.Points)+(Sheet.Points==1?TEXT(" talent point"):TEXT(" talent points")),L+700,T+66,19,Gold,2,true);
+  Label(TEXT("Sloppy Toppy"),L+148,T+80,32,Ivory,0,true);
+  Label(TEXT("Battle staff    /    Rank ")+N(Sheet.RankOf(Hero::MonkFamily)),L+424,T+36,16,Jade,0,true);
+  Meter(L+424,T+52,262,7,PracticeBar(Hero::MonkFamily),Jade);
+  Label(PracticeLeft(Hero::MonkFamily),L+424,T+80,15,Dim);
+  Label(N(Sheet.Points)+(Sheet.Points==1?TEXT(" talent point"):TEXT(" talent points")),L+1090,T+665,16,Gold,2,true);
   Btn(9600,TEXT("Weapon arts"),L+734,T+44,166,44,false,16);
   Btn(1,TEXT("Close    Esc"),L+914,T+44,167,44,false,16);
   Line(L+48,T+119,L+1096,T+119,Rule);Gem(M,T+119,5,Gold,1.6f);

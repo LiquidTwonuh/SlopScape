@@ -22,6 +22,7 @@ struct FBoForm {
  float Weight=0,Waist=0,Turn=0,Flip=0,Lift=0,Fold=0,Post=0,Release=0;
  float Reach=0,Advance=0,Heel=0,Kick=0,Chamber=0,Palm=0,Prayer=0,Revolve=0;
  bool Sky=false,Round=false;
+ #include "StaffForms.inl"
  // Holding the trigger starts the next basic during follow-through.
  // Retain the outgoing shoulder, grip and footing until the new move
  // has gathered. Interpolate targets before solving either elbow.
@@ -46,9 +47,18 @@ struct FBoForm {
   Reach=FMath::Lerp(From.Reach,Reach,Share);
   Advance=FMath::Lerp(From.Advance,Advance,Share);
   Heel=FMath::Lerp(From.Heel,Heel,Share);
+  if(Trained){
+   for(int J=0;J<2;J++)Boot[J].Approach(From.Boot[J],1-Share);
+   Turn+=FMath::UnwindDegrees(From.Turn)*(1-Take);
+   Spot=FMath::Lerp(From.Spot,Spot,Share);
+   Shoulders=Mix(From.Shoulders,Shoulders,Share);
+   Release=FMath::Lerp(From.Release,Release,Share);
+   Free=Mix(From.Free,Free,Share);
+  }
   if(From.Round)Turn+=FMath::FindDeltaAngleDegrees(0.f,From.Turn)*(1-Take);
  }
  void Sample(float T,float Contact,int Skill,int Beat,bool Counter){
+  if(!ClassicMonk()){StaffForm(T,Contact,Skill,Beat,Counter);return;}
   auto Ramp=[T](float A,float B){return Ease((T-A)/(B-A));};
   auto Curve=[&](float A,float B,float End){return Ramp(A,B)*(1-Ramp(B,End));};
   const float Wind=Curve(0,Contact*.43f,Contact);

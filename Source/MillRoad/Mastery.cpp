@@ -31,12 +31,13 @@ void FRoadGame::AgeXP(float D){
 }
 
 void FRoadGame::TrainWeapon(int Family,int Amount){
- if(Family<0||Family>7||Amount<1||(Family==7&&!Sheet.Shields()))return;
- int& XP=Family==7?Sheet.ShieldTraining:Sheet.Training[Family];
+ if(Family<0||Family>Hero::MonkFamily||Amount<1||(Family==7&&!Sheet.Shields()))return;
+ if(Family==Hero::MonkFamily&&(!Sheet.MonkKnown()||!Sheet.MonkStaff()))return;
+ int& XP=Sheet.PracticeXP(Family);
  int OldRank=Sheet.RankOf(Family);
  if(OldRank>=99)return;
  const int Before=Sheet.Practice(Family);
- XP=FMath::Min(Hero::PracticeAt(99),Before+Amount);
+ XP=Before+FMath::Min(Amount,Hero::PracticeAt(99)-Before);
  CreditXP(XPKind::Weapon,Family,XP-Before);
  if(Sheet.RankOf(Family)>OldRank){
   if(Family<7&&!PreviewAll()){
@@ -56,7 +57,7 @@ void FRoadGame::ModifyHit(int Index,float& Damage,bool& Crit){
  // tougher targets grows a discipline faster. Exploration grants no practice.
  auto& P=Units[0];auto& E=Units[Index];int St=Sheet.Style();
  int PracticeXP=8+FMath::Clamp(E.Level,1,99)+(E.Boss()||E.Hunt>=0?6:0);
- TrainWeapon(St,TickDamage?FMath::Max(1,PracticeXP/6):PracticeXP);
+ TrainWeapon(Sheet.EquippedFamily(),TickDamage?FMath::Max(1,PracticeXP/6):PracticeXP);
  if(TickDamage)return;
  auto Knows=[&](int I){return Sheet.Has(I);};
  auto Recover=[&](float Val){Mana=FMath::Min(100.f,Mana+Val);};

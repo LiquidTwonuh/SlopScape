@@ -3,6 +3,23 @@
 int FRoadGame::HuntIsland(bool Ash)const{
  return Sites.IndexOfByPredicate([Ash](const Site& S){return S.Kind==7&&S.Tier==(Ash?5:6);});
 }
+bool FRoadGame::HuntVisible(bool Ash)const{
+ // Only temporary characters can preview the two leads before discovery.
+ if(Trial)return true;
+ return Ash?((Sheet.Marks&Hero::AshAccepted)!=0||NearAshMaster()):(Sheet.Marks&(4<<6))!=0;
+}
+void FRoadGame::VisitHuntGiver(bool Ash){
+ if(!Trial||JournalHunt!=int(Ash)||(!Ash&&!(Sheet.Marks&(4<<6)))||Units.IsEmpty()||Units[0].Dead())return;
+ const auto& Person=Ash?AshMaster:ReefMaster;
+ const int Anchor=Sites.IndexOfByPredicate([Ash](const Site& S){return S.Tier==(Ash?5:6)&&S.Kind==(Ash?5:0);});
+ if(!Person.Body||Anchor<0)return;
+ SetPage(Play);Travel(Anchor);
+ const V Place=Ash?AshApproach():LastMasterApproach();
+ auto& P=Units[0];
+ P.Body->GetCharacterMovement()->StopMovementImmediately();
+ P.Body->SetActorLocation(Place+Up*(P.Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+4),false,nullptr,ETeleportType::TeleportPhysics);
+ P.Yaw=Yaw=(Person.Home-Place).Rotation().Yaw;Pitch=-10;Snap=true;LastMasterTick(0);
+}
 void FRoadGame::PinHunt(bool Ash){
  if(!(Sheet.Marks&(Ash?Hero::AshAccepted:4<<6)))return;
  if(TrackReef()&&AshTracked()==Ash){Sheet.Marks&=~Hero::ReefPinned;return;}
@@ -21,7 +38,7 @@ static int DragonSite(const FRoadGame& G){
 FString FRoadGame::ReefGoal()const{
  const bool Ash=AshTracked();
  const FHiddenHunt Hunt(Sheet,Ash);
- if(Hunt.Closed)return Ash?TEXT("Complete    /    Ashbringer"):TEXT("Complete    /    Sloppy Toppy");
+ if(Hunt.Closed)return Ash?TEXT("Complete    /    Assbringer"):TEXT("Complete    /    Sloppy Toppy");
  if(!Hunt.Taken)return TEXT("Find Hester at the Cinder Throne");
  if(Passage)return TEXT("Sail to ")+Sites[Passage-1].Name;
  const int I=HuntIsland(Ash);

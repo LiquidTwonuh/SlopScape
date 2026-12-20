@@ -276,7 +276,7 @@ void FRoadGame::Pose(Unit& U,float D){
  if(Cyclone)Turn=Rotation.Yaw();
  if(Bo&&Swing){RollPhase=Form.Flip;LeapZ=Form.Lift;Turn=Form.Turn;}
  const V Bottom=-Up*(Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+1.9);
- const FQuat Full=FRotator(-360*RollPhase+84*Down,Turn,Down*11+Tuck*12).Quaternion();
+ const FQuat Full=FRotator(-360*RollPhase+84*Down,Turn,Down*11+Tuck*12+Form.Cartwheel).Quaternion();
  const V Mid=Up*(U.Wolf()?55:94);
  auto Location=[&](V P){return Bottom+Size*(Mid+Full.RotateVector(P-Mid)+Up*(LeapZ-(U.Wolf()?39:71)*Down-Tuck*31));};
 
@@ -553,6 +553,7 @@ void FRoadGame::Pose(Unit& U,float D){
  FQuat Pelvis=FRotator(-4-Run*Jog*8-Inertia.X*.31, HipYaw,-Shift*Pace*3.1-Inertia.Y*.32+AtEase*1.7).Quaternion();
  FQuat Torso=FRotator(-Lean,Twist,RollAngle).Quaternion();
  float HeadTurn=Twist*.24+U.TurnBank*12+Sway*2.7-BowRise*13;
+ if(Form.Trained)HeadTurn+=Form.Spot*Form.Weight;
  if(!U.Type&&U.Mode==Idle){
   float Look=FMath::FindDeltaAngleDegrees(U.Yaw,Yaw);
   HeadTurn+=FMath::Clamp(Look*.5f,-28.f,28.f)*(1-Ease((FMath::Abs(Look)-70)/45))*(1-Run);
@@ -742,7 +743,14 @@ void FRoadGame::Pose(Unit& U,float D){
   Foot=Mix(Foot,V(-Sign*8,Sign*22,10),Down);
   Toe+=Air*(J?5:59)+Tuck*29;
   float ToeYaw=Sign*(12-Run*8)+HipYaw*.36+AtEase*(J?6:10)+Run*Sidestep*U.TravelDir.Y*17;
-  if(Bo&&StrokeMix>0){
+  if(Form.Trained){
+   const auto& TargetFoot=Form.Boot[J];
+   const V ReadyFoot=J?V(23,-16,10.2):V(-18,18,10.2);
+   const float ReadyYaw=J?-9.f:21.f;
+   Foot=Mix(Foot,Mix(ReadyFoot,TargetFoot.Ankle,Form.Weight),StrokeMix);
+   Toe+=(TargetFoot.Toe*Form.Weight-Toe)*StrokeMix;
+   ToeYaw+=(ReadyYaw+(TargetFoot.Yaw-ReadyYaw)*Form.Weight-ToeYaw)*StrokeMix;
+  }else if(Bo&&StrokeMix>0){
    // Roll onto the ball of the rear foot as the lead heel settles.
    const float Heel=J?0.f:24.f*Form.Heel;
    const float Rock=FMath::DegreesToRadians(Heel);
@@ -789,7 +797,7 @@ void FRoadGame::Pose(Unit& U,float D){
    ToeYaw+=Influence*FMath::FindDeltaAngleDegrees(ToeYaw,Heading);
   }
   FQuat Boot=FRotator(-Toe,ToeYaw,0).Quaternion();
-  if((!U.Type||Chase>0)&&Tuck<.05&&Air<.05&&Vault<.05&&Down==0&&Foot.Z<22){
+  if((!U.Type||Chase>0)&&Tuck<.05&&Air<.05&&Vault<.05&&Down==0&&Foot.Z<22&&(!Form.Trained||LeapZ<1)){
    // Probe the actual terrain beneath the boot, excluding nearby bodies.
    V Under=U.Feet()+Body->GetActorQuat().RotateVector(Full.RotateVector(Flat(Foot)*Size));
    FHitResult GroundHit;
@@ -836,6 +844,7 @@ void FRoadGame::Pose(Unit& U,float D){
   V Top=Hip+BeltShift+Pelvis.RotateVector(Joint(I)-Joint(1));
   V Foot=Top+(Feet[J]-Top).GetClampedToMaxSize(85.12);
   V KneePlane=Pelvis.RotateVector(V(1,J?-.16:.16,0));
+  if(Form.Trained)KneePlane=ArcMix(KneePlane,Form.Boot[J].Knee,Form.Weight);
   if(Bo&&((Form.Round&&!J)||Form.Sky))
    KneePlane=ArcMix(KneePlane,Form.Sky?V(.55,J?-.16:.16,1):V(.84,.1,.86),Form.Chamber);
   if(BodyCut>0){
@@ -871,6 +880,11 @@ void FRoadGame::Pose(Unit& U,float D){
  // A weapon direction may be authored in world-facing space instead.
  V Centre=Spine+Torso.RotateVector(Up*39.8);
  V R=Centre+Torso.RotateVector(Right*21.1),L=Centre-Torso.RotateVector(Right*21.1);
+ if(Form.Trained){
+  const V Slide=Form.Shoulders*Form.Weight;
+  R+=Torso.RotateVector(V(Slide.X,0,Slide.Z));
+  L+=Torso.RotateVector(V(Slide.Y,0,-Slide.Z*.6));
+ }
  const float ArmCapture=RecordedWeight*(1-Aim)*(1-Bend);
  if(ArmCapture>0)
  {
@@ -1162,6 +1176,14 @@ void FRoadGame::Pose(Unit& U,float D){
   A=Mix(Carry,Mix(GuardGrip,Centre+Form.Handle,Form.Weight),BoGuard);
   Blade=ArcMix(Upright,ArcMix(GuardAxis,FRotator(Form.Elevation,Form.Heading,0).Vector(),Form.Weight),BoGuard);
   A=Mix(A,V(33,42,111-LeapZ),Form.Post);
+  if(Form.Brace>0){
+   // Sky Kick pushes off a fixed cap while the body overtakes it. Release
+   // the shaft before the extended heels would lever it out of reach.
+   const double Travel=K==4?U.Aim.Size2D():0.;
+   const double Anchor=Travel*(.375-Ease((F-.10f)/.4f));
+   A=Mix(A,V(23,47,105-LeapZ*.44),Form.Brace);
+   Blade=ArcMix(Blade,V(19-Anchor,0,100+LeapZ*.56),Form.Brace);
+  }
   if(Form.Post>0){
    // Match the non-rush RoadDash displacement. The pole tilts over its
    // planted foot while the capsule catches up with the two raised boots.
@@ -1197,6 +1219,20 @@ void FRoadGame::Pose(Unit& U,float D){
  if(Shared){
   const V LoosePalm=B;
   for(int J=0;J<4;J++){
+   if(Form.Trained){
+    // Keep the whole shaft outside the tunic as the hands trade leverage.
+    // Correct the pair together, then solve both elbows against that line.
+    auto ClearShaft=[&](V From,double Radius){
+     const double Along=FMath::Clamp((From-A)|Blade,PointLead-2*HalfBo,PointLead);
+     const V Away=A+Blade*Along-From;
+     const double Gap=Away.Size();
+     if(Gap<Radius&&Gap>.01)A+=Away*((Radius-Gap)*Form.Weight/Gap);
+    };
+    ClearShaft(Hip,18);
+    ClearShaft(Mix(Spine,Centre,.39),22);
+    ClearShaft(Centre,21);
+    ClearShaft(Head+Up*10,17);
+   }
    A=ClampHand(R,A);
    const V Adjusted=ClampHand(L,A-Blade*GripSpan)+Blade*GripSpan;
    A=LeftLock<1.f?Mix(A,Adjusted,LeftLock):Adjusted;
@@ -1209,10 +1245,11 @@ void FRoadGame::Pose(Unit& U,float D){
    const double Height=Mid.Z+Full.RotateVector(A-Mid).Z+LeapZ-71*Down-31*Tuck;
    if(Rise>.06){
     const double Rest=2*HalfBo-(Height-5)/Rise;
-    const double Plant=FMath::Max((1.f-BoGuard)*Ease((Rise-.73)/.23)*(1-Run*.72f),Form.Post)*(1-Tuck)*(1-Down);
+    const double Plant=FMath::Max((1.f-BoGuard)*Ease((Rise-.73)/.23)*(1-Run*.72f),FMath::Max(Form.Post,Form.Brace))*(1-Tuck)*(1-Down);
     PointLead=FMath::Lerp(FMath::Max(PointLead,Rest),Rest,double(Plant));
    }else if(Rise<-.06)PointLead=FMath::Min(PointLead,(Height-5)/-Rise);
    PointLead=FMath::Clamp(PointLead,24.,184.);
+   if(Form.Trained)PointLead=FMath::Min(PointLead,2*HalfBo-GripSpan*LeftLock-6.);
   }
  }else{A=ClampHand(R,A);if(!BracedGrip)B=ClampHand(L,B);}
  if(GreatBasic){

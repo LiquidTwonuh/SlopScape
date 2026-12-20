@@ -127,6 +127,7 @@ void FRoadGame::Change(int I,int D){
 }
 void FRoadGame::SetPage(int P){
  if(P!=Journal)MasterDesk=-1;
+ JournalHunt=-1;
  if(Menu==LastMasterPage&&P!=LastMasterPage)LastMasterExit();
  if(Menu==Conversation&&P!=Conversation)TalkExit();
  if(CampActive()&&P!=Play&&P!=Pause&&P!=Options&&P!=Confirm&&P!=Bindings&&P!=TitleScreen)return;
@@ -140,7 +141,7 @@ void FRoadGame::SetPage(int P){
  TakeHeld=0;
  if(P==Bag){PackPage=FMath::Max(0,Selected/50);DirtyPortrait=true;FittingTime=Time;}
  if(P==Lab){
-  TrialStyle=Sheet.Style();TrialTier=Sheet.Kit[5].Tier;
+  TrialStyle=Sheet.Style();TrialTier=Sheet.Kit[5].Tier;Sandbox.EditMonkRank=Sheet.MonkStaff();
   Sandbox.Level=Sheet.Level;LabNote.Empty();
  }
   MonkPage=P==Tree&&Sheet.MonkKnown()&&Sheet.MonkStaff();
@@ -158,7 +159,7 @@ void FRoadGame::Button(int Id){
  if(Menu==Tree&&Id>=9600&&Id<=9603){
   if(!Sheet.MonkKnown())return;
   if(Id==9600){
-   CancelDrag();FinishCapture();PickingArt=BindSlot=-1;KeyFeedback.Empty();MonkPage=!MonkPage;
+   CancelDrag();FinishCapture();PickingArt=BindSlot=-1;KeyFeedback.Empty();MonkPage=!MonkPage;Buttons.Reset();
   }else if(MonkPage&&Sheet.TrainMonk(Id-9601)){Sound(TEXT("point"));Save(false);}
   return;
  }
@@ -169,7 +170,14 @@ void FRoadGame::Button(int Id){
   return;
  }
  if(Menu==LastMasterPage){LastMasterButton(Id);return;}
- if(Menu==Journal&&(Id==9670||Id==9671)){PinHunt(Id==9671);Save(false);return;}
+ if(Menu==Journal&&Id>=9670&&Id<=9675){
+  const bool Ash=(Id&1)!=0;
+  if(ShowContracts||!HuntVisible(Ash))return;
+  if(Id>=9674){VisitHuntGiver(Ash);return;}
+  if(Id>=9672){JournalHunt=JournalHunt==int(Ash)?-1:int(Ash);Buttons.Reset();return;}
+  if(!(Sheet.Marks&(Ash?Hero::AshClosed:Hero::ReefClosed)))PinHunt(Ash);
+  Save(false);return;
+ }
  if(Menu==Conversation){if(Id>=9000&&Id<9500)TalkButton(Id);return;}
  if((Id>=8000&&Id<8150)||(Menu==Tree&&Id==531)){KeyButton(Id);return;}
  if(Menu==Tree&&(Id==510||Id==511)){KeyButton(8000+Id-500);return;}
@@ -202,7 +210,9 @@ void FRoadGame::Button(int Id){
  if(Id==860){
   ShowContracts=false;SelectedStory=Story::Pinned(*this);
   JournalTier=SelectedStory>=0?SelectedStory/10:Region;
-  JournalNote.Empty();SetPage(Journal);return;
+  JournalNote.Empty();SetPage(Journal);
+  if(TrackReef())JournalHunt=int(AshTracked());
+  return;
  }
  if(Id==861){SetPage(Guild);return;}
  if(Id>=3000&&Id<4000){QuestButton(Id);return;}
@@ -211,7 +221,8 @@ void FRoadGame::Button(int Id){
   InspectFamily(Id-540);
   Sound(TEXT("point"),.15f);return;
  }
- if(Menu==Stats&&Id>=550&&Id<557){SetPage(Tree);InspectFamily(Id-550);return;}
+ if(Menu==Stats&&Id>=550&&Id<557){SetPage(Tree);MonkPage=false;InspectFamily(Id-550);return;}
+ if(Menu==Stats&&Id==550+Hero::MonkFamily&&Sheet.MonkKnown()){SetPage(Tree);MonkPage=true;return;}
  int PathStyle=Menu==Tree&&BrowseStyle>=0&&BrowseStyle<7?BrowseStyle:Sheet.Style();
  if(Menu==Lab&&Id==FFrameMeter::ButtonId){
   FrameMeter.Set(!FrameMeter.Enabled);

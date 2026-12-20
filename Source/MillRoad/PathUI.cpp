@@ -67,7 +67,7 @@ bool FRoadGame::ChangeLayout(int Family,int Art,int Slot){
  auto& Bar=Sheet.Order[Family];
  int Old=INDEX_NONE;
  for(int I=0;I<10;I++)if(Bar[I]==Art)Old=I;
- const bool Equipped=Sheet.Style()==Family;
+ const bool Equipped=Sheet.EquippedFamily()==Family;
  if(Old==Slot){KeyFeedback.Reset();return false;}
  if(Old!=INDEX_NONE){
   Swap(Bar[Slot],Bar[Old]);

@@ -58,13 +58,17 @@
    }
    Headline(TEXT("TRIAL WEAPONS    /    Level 99"),568);
    Choice(1794,TEXT("Monk staff"),312,550,251,Trial&&Sheet.MonkStaff());
-   Choice(1795,TEXT("Bell sword"),577,550,251,Trial&&Sheet.AshBlade());
+   Choice(1795,TEXT("Assbringer"),577,550,251,Trial&&Sheet.AshBlade());
    Choice(1505,TEXT("Mage & Ranger sets"),842,550,250);
   }else if(PageIndex==1){
    Stepper(1610,TEXT("Level"),Sheet.Level,47,192,10);
-   Stepper(1620,TEXT("Weapon rank"),Sheet.RankOf(TrialStyle),584,192,5);
-   StylesRow(239);
-   Headline(FString(Families[TrialStyle])+TEXT("     /     ")+N(Sheet.Points)+TEXT(" talents     ·     ")+N(Sheet.StatPoints)+TEXT(" attributes"),301);
+   const int SelectedRank=LabState.EditMonkRank&&Sheet.MonkKnown()?Hero::MonkFamily:TrialStyle;
+   Stepper(1620,TEXT("Weapon rank"),Sheet.RankOf(SelectedRank),584,192,5);
+   if(Sheet.MonkKnown()){
+    for(int J=0;J<7;++J)Choice(1520+J,Styles[J],47+132*J,239,125,SelectedRank==J);
+    Choice(1527,Families[Hero::MonkFamily],971,239,125,SelectedRank==Hero::MonkFamily);
+   }else StylesRow(239);
+   Headline(FString(Families[SelectedRank])+TEXT("     /     ")+N(Sheet.Points)+TEXT(" talents     ·     ")+N(Sheet.StatPoints)+TEXT(" attributes"),301);
    Stepper(1730,TEXT("Shield rank"),Sheet.RankOf(7),584,283,5);
    Choice(1720,TEXT("Max all weapons"),47,326,250);
    Choice(1721,TEXT("Reset all ranks"),312,326,250);

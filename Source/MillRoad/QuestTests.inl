@@ -112,6 +112,9 @@ if(FParse::Param(FCommandLine::Get(),TEXT("StoryProof"))){
     }else Verify(Job.Giver>=0&&Job.Giver<(Zone?8:6)&&!QS::GiverName(Id).IsEmpty(),Id,TEXT("side giver"));
     Verify(*Job.Title&&*Job.Request&&*Job.Reply&&!StoryTitles.Contains(Job.Title),Id,TEXT("unique title and dialogue"));
     StoryTitles.Add(Job.Title);
+    const FString Start=QS::GiverDirections(*this,Id,false);
+    Verify(FCString::Strlen(QS::Summary(Id))>=30&&Start.Contains(QS::GiverName(Id))&&
+           QS::GiverDirections(*this,Id,true).Contains(QS::GiverName(Id)),Id,TEXT("journal summary and named start"));
     Verify(QS::Count(Id)>0&&QS::Count(Id)<=3&&!QS::Reward(Id).IsEmpty(),Id,TEXT("steps and reward"));
    }
    Verify(MainCount>=3&&MainCount<=5&&Givers.Num()>1,Zone*10,TEXT("main and side mix"));

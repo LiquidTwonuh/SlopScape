@@ -352,7 +352,7 @@ void FRoadGame::ActionInput(FKey Raw,int Id){
 
  if(Skill>=0){
   const int Action=Sheet.Action(Skill);
-  if(!SkillReady(Sheet.Style(),Action)){
+  if(!SkillReady(Sheet.EquippedFamily(),Action)){
    Notice(ArtName(Sheet.Style(),Action),FString::Printf(TEXT("Requires %s rank %d    /    %s to browse"),Families[Sheet.Style()],ArtRank(Sheet.Style(),Action),*KeyText(36)),1.5f);return;
   }
   if(!Sheet.MonkStaff()&&Sheet.Style()==0&&Action==1)CycloneKey=K;

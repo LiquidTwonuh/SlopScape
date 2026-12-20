@@ -170,7 +170,7 @@ void FRoadGame::Display(AMillHUD* H){
   const auto Glaze=Identity?Ink(Identity->Tint):Tint;
   Box(A-R,B-R,2*R,2*R,Fade(Glaze,Identity?.16f:.075f));
   Line(A-R,B+R,A+R,B+R,Tint,2);
-  auto* RelicIcon=G.Relic==LegendId::SloppyToppy?Host->StaffIcon.Get():G.Relic==LegendId::Ashbringer?Host->AshIcon.Get():nullptr;
+  auto* RelicIcon=G.Relic==LegendId::SloppyToppy?Host->StaffIcon.Get():G.Relic==LegendId::Assbringer?Host->AshIcon.Get():nullptr;
   if(RelicIcon)H->DrawTexture(RelicIcon,(A-R)*K,(B-R)*K,2*R*K,2*R*K,0,0,1,1);
   else if(G.Look()&&Host->LookArt)LookTile(G.Look()-1,G.Slot,A,B,R);
   else if(Host->ArmorArt)H->DrawTexture(Host->ArmorArt,(A-R)*K,(B-R)*K,R*2*K,R*2*K,Column/12.f,G.Tier/7.f,1.f/12,1.f/7);
@@ -186,7 +186,10 @@ void FRoadGame::Display(AMillHUD* H){
   }
  };
  auto Icon=[&](int Id,float A,float B,float R,Col Tint){
-  Gear G=Sheet.Kit[5];G.Style=Id;if(G.Bound()&&Id!=0)G.Relic=LegendId::None;ItemArt(G,A,B,R,Tint);
+  Gear G=Sheet.Kit[5];G.Style=Id;
+  if(Id==Hero::MonkFamily){G.Style=0;G.Relic=LegendId::SloppyToppy;G.Quality=3;G.Tier=6;}
+  else if(G.Bound()&&(Id!=0||G.Relic==LegendId::SloppyToppy)){G.Relic=LegendId::None;G.Quality=0;}
+  ItemArt(G,A,B,R,Tint);
  };
 #include "BindingsView.inl"
 #include "LastMasterUI.inl"
@@ -334,9 +337,9 @@ void FRoadGame::Display(AMillHUD* H){
   Line(27,27,279,27,Bronze,1.6);
   Gem(59,58,24,Gold,1.6);Gem(59,58,20,Fade(Bronze,.8));
   Label(N(Sheet.Level),59,58,18,Ivory,1,true);
-  Label(Sheet.MonkStaff()?TEXT("Monk staff"):Styles[Style],94,46,18,Ivory,0,true);
+  Label(Sheet.MonkStaff()?Families[Hero::MonkFamily]:Styles[Style],94,46,18,Ivory,0,true);
   Label(Sheet.Rank()==99?FString(TEXT("Mastered")):
-    TEXT("Rank ")+N(Sheet.Rank())+TEXT("    /    ")+N(Hero::PracticeAt(Sheet.Rank()+1)-Sheet.Practice(Style))+TEXT(" XP left"),94,69,14,Gold,0,true,175);
+    TEXT("Rank ")+N(Sheet.Rank())+TEXT("    /    ")+N(Hero::PracticeAt(Sheet.Rank()+1)-Sheet.Practice(Sheet.EquippedFamily()))+TEXT(" XP left"),94,69,14,Gold,0,true,175);
   Label(TEXT("STAMINA"),37,95,12,Ink("ffdf54"),0,true,60);
   Meter(104,89,165,12,Stamina/Sheet.Stamina(),Ink("ffd536"));
   if(!CampActive()&&!Flying&&!AtSea&&!P.Dead()){
@@ -455,7 +458,7 @@ void FRoadGame::Display(AMillHUD* H){
    bool Ready=Channeling||Echo||(Mana>=Sheet.Cost(Key)&&Wait<=0);
    bool Live=Prime==I||Echo||Channeling||(Guiding()&&TravelAim.Slot==I);
    const float A=BarLeft+Reveal+I*PitchX,B=BarY+Reveal;
-   const bool Learned=SkillReady(Style,Key);
+   const bool Learned=SkillReady(Sheet.EquippedFamily(),Key);
    const FString KeyCap=KeyText(I);
    const float CapSize=KeyCap.Len()>4?11.f:15.f;
    const float CapY=B+TileSide+7;
@@ -597,7 +600,7 @@ void FRoadGame::Display(AMillHUD* H){
   const float F=M-700,Q=F+580,Y0=VCenter-389;
   Panel(F,Y0,560,778,true); Panel(Q,Y0,820,778,true);
   Label(FString(Regions[Region])+TEXT("    /    ")+FString(Trial?TEXT("TRIAL"):TEXT("ADVENTURER")),F+280,Y0+46,13,Gold,1,true);
-  Label(FString(Sheet.MonkStaff()?TEXT("Monk staff"):Styles[Style])+TEXT("   ·   Lv ")+N(Sheet.Level),F+280,Y0+85,30,Ivory,1,true);
+  Label(FString(Sheet.MonkStaff()?Families[Hero::MonkFamily]:Styles[Style])+TEXT("   ·   Lv ")+N(Sheet.Level),F+280,Y0+85,30,Ivory,1,true);
   Line(F+61,Y0+118,F+499,Y0+118,Bronze);
   if(Host->Reflection)H->DrawMaterialSimple(Host->Reflection,(F+122)*K,(Y0+125)*K,316*K,459*K);
   else if(Host->Mirror)H->DrawTexture(Host->Mirror,(F+122)*K,(Y0+125)*K,316*K,459*K,0,0,1,1,Ivory,BLEND_Additive);
@@ -745,8 +748,8 @@ void FRoadGame::Display(AMillHUD* H){
    if(WasPower!=NewPower){
     if(WasPower)Label(FString(TEXT("Lose "))+WasPower->Name,Q+231,Y0+650,15,Ink("ffab88"),1,true,334);
     if(NewPower)Label(FString(TEXT("Gain "))+NewPower->Name,Q+587,Y0+650,15,Leaf,1,true,334);
-   }else if(Trade.IsEmpty()&&After.Style()==Style)Trade=TEXT("No change to bonus effects");
-   if(Trade.IsEmpty()&&After.Style()!=Style)Trade=TEXT("Weapon swap changes proficiency and active talents");
+   }else if(Trade.IsEmpty()&&After.EquippedFamily()==Sheet.EquippedFamily())Trade=TEXT("No change to bonus effects");
+   if(Trade.IsEmpty()&&After.EquippedFamily()!=Sheet.EquippedFamily())Trade=TEXT("Weapon swap changes proficiency and active talents");
    if(!Trade.IsEmpty())Label(Trade,Q+410,Y0+(WasPower!=NewPower?669:ComparePowers?658:648),14,Gold,1,false,692);
   }
   int Quantity=0;

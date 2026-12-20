@@ -31,7 +31,8 @@
  Box(Left,T+275,450,2,Bronze);
  Label(DoneStory?TEXT("QUEST COMPLETE"):Open?TEXT("REGIONAL QUEST   /   ACTIVE"):TEXT("REGIONAL QUEST"),Left+17,T+300,13,DoneStory?Leaf:Gold,0,true);
  Label(AreaBook.Title,Left+17,T+332,24,Ivory);
- Label(AreaBook.Story,Left+17,T+363,15,Dim);
+ const FString HomeBase=Story::WaystoneName(*this,District);
+ Label(AreaBook.Master+TEXT("    /    ")+HomeBase,Left+17,T+359,15,Gold,0,true,418);
  int Count=Sheet.Cargo[AreaBook.Supplies];
  bool Surveyed=Book[QSearched]&Bit;
  bool Victorious=Book[QSlain]&(1<<(District*3+AreaBook.Target));
@@ -52,7 +53,7 @@
  else{
   if(Present&&MasterDesk==District)Btn(3011,Open?TEXT("Turn in"):TEXT("Accept quest"),Left+16,T+538,194,39,!Open||Ready);
   else if(Open)Label(TEXT("Return to ")+AreaBook.Master,Left+17,T+558,16,Ready?Leaf:Dim);
-  else Label(TEXT("Meet ")+AreaBook.Master+TEXT(" at the waystone to take this quest."),Left+17,T+558,15,Dim);
+  else Label(TEXT("Speak to ")+AreaBook.Master+TEXT(" and choose View contracts."),Left+17,T+558,15,Dim,0,false,412);
   if(Open)Btn(3012,Trial?TEXT("Travel to objective"):TEXT("Track quest"),Left+220,T+538,213,39,Book[QTrack]==8+District,15);
   else if(Present&&MasterDesk==District)Label(TEXT("Regional bounty"),Left+425,T+558,15,Dim,2);
  }
@@ -112,7 +113,7 @@
  if(!JournalNote.IsEmpty())Label(JournalNote,Left+38,T+644,16,Gold);
  else{
   V Pin;FString Caption;
-  Label(QuestPin(Pin,Caption)?TEXT("Tracking    /    ")+Caption:TEXT("Find the Slayer master near each waystone."),Left+38,T+644,17,Gold);
+  Label(QuestPin(Pin,Caption)?TEXT("Tracking    /    ")+Caption:AreaBook.Story,Left+38,T+644,17,Gold,0,false,765);
  }
  if(Book[QTrack])Btn(3017,TEXT("Stop tracking"),L+871,T+625,195,38,false,15);
 }

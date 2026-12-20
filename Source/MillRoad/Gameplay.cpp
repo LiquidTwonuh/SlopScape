@@ -416,6 +416,11 @@ void FRoadGame::GameTick(float D){
  At=P.Feet();
  const int Code=P.Skill<0?-1:St*10+P.Skill;
  bool Fighting=P.Mode==Strike||P.Mode==Lunge||P.Mode==Channel;
+ const bool Vaulting=P.Mode==Lunge&&Sheet.MonkStaff()&&Code==0&&!ClassicMonk();
+ const bool StaffStride=Fighting&&Sheet.MonkStaff()&&!ClassicMonk()&&StaffStrideRange(P)>0;
+ // Resolve the swept step before damage, even if one frame spans both.
+ if(Vaulting)AdvanceVault(*this,D);
+ else if(StaffStride)AdvanceStaffStride(*this,D);
  if(Fighting){
   if(!P.Hit&&P.Clock>=P.Impact){P.Hit=true;Impact();}
   // Repeat the contact only at authored beats. Each pulse owns a fresh hit set.
@@ -447,6 +452,9 @@ void FRoadGame::GameTick(float D){
   if(FaceAim||!Wish.IsZero())P.Yaw=FMath::FixedTurn(P.Yaw,FaceAim?Yaw:float(Wish.Rotation().Yaw),D*825);
  }else if(P.Mode==Roll){
   Wish=Dir(P.Yaw);Speed=760*(1-.8f*Ease((P.Alpha()-.60f)*2.5f));
+ }else if(StaffStride||Vaulting){
+  // The stride already moved the capsule. Keep gravity and external push.
+  Wish=V::ZeroVector;Speed=0;M->Velocity.X=M->Velocity.Y=0;
  }else if(P.Mode==Lunge){
   const bool Rush=Code==0,Backstep=(Code==4&&!Sheet.MonkStaff())||Code==28||Code==42;
   float A=P.Alpha(),B=(P.Clock-D)/P.Duration;

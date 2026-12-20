@@ -8,6 +8,7 @@
 #include "Sound/SoundWaveProcedural.h"
 #include "UnrealClient.h"
 #include "Misc/Crc.h"
+#include "Misc/App.h"
 using namespace Road;
 
 AMillWalker::AMillWalker(){
@@ -190,6 +191,14 @@ void FRoadGame::Init(AMillMode* Owner){
  Host->SetActorHiddenInGame(false);
  W=Host->GetWorld();PC=CastChecked<AMillController>(W->GetFirstPlayerController());
  Proof=FParse::Param(FCommandLine::Get(),TEXT("RoadProof"));
+ // Installed Shipping builds can ignore the engine benchmark switch. The
+ // character movement component and the proof clock must use the same step.
+ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("benchmark"))){
+  int Rate=60;
+  FParse::Value(FCommandLine::Get(),TEXT("fps="),Rate);
+  FApp::SetFixedDeltaTime(1.0/FMath::Clamp(Rate,20,240));
+  FApp::SetUseFixedTimeStep(true);
+ }
  SetupOptions();if(Proof)Save(true);
  ReadWorld();ReadStations();
  Spawn(0,0,1,0,0,0);
@@ -256,7 +265,7 @@ void FRoadGame::Init(AMillMode* Owner){
  ROAD_LOG(Display,TEXT("ROAD audio samples %d"),Samples.Num());
  ROAD_LOG(Display,TEXT("ROAD ready actors %d parts %d ground %.1f"),Units.Num(),Host->Parts.Num(),Units[0].Home.Z);
 }
-static constexpr int HeroArchiveVersion=11;
+static constexpr int HeroArchiveVersion=12;
 static bool SerializeHero(FArchive& R,Hero& H,int Version=HeroArchiveVersion){
   R<<Version;if(Version<1||Version>HeroArchiveVersion)return false;
   R<<H.Level<<H.XP<<H.Points<<H.StatPoints<<H.Kills<<H.Coins<<H.Marks<<H.Flasks<<H.ManaPots;
@@ -335,16 +344,63 @@ static bool SerializeHero(FArchive& R,Hero& H,int Version=HeroArchiveVersion){
    R<<H.HearthCD;
    if(!FMath::IsFinite(H.HearthCD)||H.HearthCD<0||H.HearthCD>90)return false;
   }else if(R.IsLoading())H.HearthCD=0;
+  // Append independent staff practice. Old sword XP cannot tell us how much
+  // came from the staff, so keep every existing proficiency intact.
+  if(Version>=12){
+   R<<H.MonkTraining;
+   if(H.MonkTraining<0||H.MonkTraining>Hero::PracticeAt(99))return false;
+  }else if(R.IsLoading()){
+   H.MonkTraining=0;
+   // Only a validated relic proves ownership. Winning with a full pack
+   // leaves the reward unclaimed, so ReefWon alone must never grant it.
+   if(!(H.Marks&Hero::StaffGiven)&&(H.MonkStaff()||H.Items.ContainsByPredicate(
+      [](const Gear& G){return G.Relic==LegendId::SloppyToppy;})))H.Marks|=Hero::StaffGiven;
+  }
   for(int I=0;I<Hero::MaterialTypes;++I)if(H.Stock(I)<0||H.Stock(I)>1000000)return false;
   return !R.IsError()&&H.Level>=1&&H.Level<=99;
  }
 bool FRoadGame::CheckMonkSave(){
- FBufferArchive Bytes;
- Hero Source=Sheet,Loaded;
- if(!SerializeHero(Bytes,Source))return false;
- FMemoryReader Reader(Bytes);
- return SerializeHero(Reader,Loaded)&&Reader.Tell()==Bytes.Num()&&Loaded.MonkKnown()&&Loaded.MonkStaff()&&
-  Loaded.Marks==Sheet.Marks&&Loaded.Points==Sheet.Points;
+ auto RoundTrip=[](Hero& Source,int Version,int ExpectedMarks){
+  FBufferArchive Bytes;
+  if(!SerializeHero(Bytes,Source,Version))return false;
+  FMemoryReader Reader(Bytes);
+  Hero Loaded;
+  Loaded.MonkTraining=-1;
+  return SerializeHero(Reader,Loaded)&&Reader.Tell()==Bytes.Num()&&
+   Loaded.MonkTraining==(Version>=12?Source.MonkTraining:0)&&
+   Loaded.ShieldTraining==Source.ShieldTraining&&
+   FMemory::Memcmp(Loaded.Training,Source.Training,sizeof Source.Training)==0&&
+   Loaded.MonkKnown()==((ExpectedMarks&Hero::StaffGiven)!=0)&&Loaded.MonkStaff()==Source.MonkStaff()&&
+   Loaded.Marks==ExpectedMarks&&Loaded.Points==Source.Points;
+ };
+ Hero Source=Sheet;
+ if(!Source.MonkKnown()||!Source.MonkStaff()||!RoundTrip(Source,HeroArchiveVersion,Sheet.Marks))return false;
+ Source.Training[0]=Hero::PracticeAt(24)+5;
+ Source.ShieldTraining=Hero::PracticeAt(13)+9;
+ Source.MonkTraining=Hero::PracticeAt(37)+13;
+ if(!RoundTrip(Source,HeroArchiveVersion,Sheet.Marks)||!RoundTrip(Source,11,Sheet.Marks))return false;
+ Source.MonkTraining=Hero::PracticeAt(99);
+ if(!RoundTrip(Source,HeroArchiveVersion,Sheet.Marks))return false;
+ for(int Invalid:{-1,Hero::PracticeAt(99)+1}){
+  FBufferArchive Bytes;
+  Source.MonkTraining=Invalid;
+  if(SerializeHero(Bytes,Source))return false;
+  FMemoryReader Reader(Bytes);
+  Hero Loaded;
+  if(SerializeHero(Reader,Loaded))return false;
+ }
+ Source=Sheet;
+ Source.Marks&=~Hero::StaffGiven;
+ if(!RoundTrip(Source,11,Sheet.Marks))return false;
+ Source.Items.Reset();
+ Source.Items.Add(Source.Kit[5]);
+ Source.Kit[5]=Gear();Source.Kit[5].Slot=5;
+ if(!RoundTrip(Source,11,Sheet.Marks))return false;
+ Source.Marks=Sheet.Marks;Source.MonkTraining=Hero::PracticeAt(8)+1;
+ if(!RoundTrip(Source,HeroArchiveVersion,Sheet.Marks))return false;
+ Source.Items.Reset();
+ Source.Marks=Hero::ReefChart|Hero::ReefWon;
+ return RoundTrip(Source,11,Source.Marks);
 }
 FString FRoadGame::SlotPath(int Id)const{
  const FString File=FString::Printf(TEXT("MillRoad%02d.sav"),Id);
@@ -412,6 +468,7 @@ void FRoadGame::Save(bool Read){
   }
   for(int Legacy=1;Legacy<=HeroArchiveVersion;Legacy++){
    FBufferArchive Old;Hero Past=Sheet;
+   Past.MonkTraining=Hero::PracticeAt(18)+3;
    Past.Kit[1].Smithed=true;Past.Kit[1].Quality=1;Past.Kit[1].Relic=LegendId::None;
    Past.Kit[1].Power=Gear::SmithPower(Past.Kit[1].Tier,1)+2;
    Past.Kit[3].Smithed=false;Past.Kit[3].Power=37;Past.Kit[3].Family=1;Past.HearthCD=76.5f;
@@ -425,7 +482,7 @@ void FRoadGame::Save(bool Read){
       Loaded.Kit[1].Smithed!=(Legacy>=11)||Loaded.Kit[1].Power!=Past.Kit[1].Power||
       (Legacy>=11&&Loaded.Kit[1].CanImprove(99))||
       Loaded.Items[0].Relic!=LegendId::Vigil||!Loaded.Wears(LegendId::Hours)||Loaded.Kit[3].Affix!=4||
-      Loaded.HearthCD!=(Legacy>=10?76.5f:0.f)||
+      Loaded.HearthCD!=(Legacy>=10?76.5f:0.f)||Loaded.MonkTraining!=(Legacy>=12?Past.MonkTraining:0)||
       Loaded.Coins!=Past.Coins||Loaded.Kit[3].Power!=37||Loaded.Kit[3].Sigil!=(Legacy<3?0:Past.Kit[3].Sigil)||
       Loaded.Action(9)!=(Legacy==1?9:Past.Action(9))||Loaded.Items.Num()!=Past.Items.Num()||
       Loaded.Kit[3].Family!=(Legacy>=9?1:0)||Loaded.Items[0].Family!=(Legacy>=9?2:0)){

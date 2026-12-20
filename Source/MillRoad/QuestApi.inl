@@ -17,7 +17,9 @@
   int Supplies=0,Amount=0,Target=0;
  };
  HuntArea Hunts[7];
- int JournalTier=-1,MasterDesk=-1;
+ int JournalTier=-1,MasterDesk=-1,JournalHunt=-1; // -1 regional quests, 0 Hester, 1 Garran
+ bool HuntVisible(bool Ash)const;
+ void VisitHuntGiver(bool Ash);
  int PatrolTier=1,SelectedStory=-1,WatchQuest=-1;
  float WatchTime=0;
  bool ShowContracts=false;

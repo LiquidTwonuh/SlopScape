@@ -291,6 +291,7 @@ void FRoadGame::QuestButton(int Id){
  if(Menu!=Journal)return;
  int* Book=Sheet.Ledger;
  JournalNote.Empty();
+ if((Id>=3000&&Id<3007)||(Id>=3100&&Id<3500)||Id==3503||Id==3504)JournalHunt=-1;
  if(Story::Button(*this,Id))return;
  if(Id>=3000&&Id<3007){JournalTier=Id-3000;return;}
  int T=JournalIndex();

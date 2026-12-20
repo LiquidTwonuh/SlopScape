@@ -29,7 +29,7 @@ for(int I=0;I<5;I++){
 }
 const int PowerSource=Sheet.PowerTrait();
 Label(PowerSource<0?FString(TEXT("E Q U I P P E D")):FString(TEXT("Damage scales with "))+Traits[PowerSource],L+53,T+552,14,Gold,0,true);
-Label(Sheet.MonkStaff()?TEXT("Monk staff"):Styles[Style],L+518,T+552,16,Leaf,2,true);
+Label(Sheet.MonkKnown()&&Sheet.MonkStaff()?TEXT("Sloppy Toppy"):Styles[Style],L+518,T+552,16,Leaf,2,true);
 Line(L+53,T+571,L+518,T+571,Bronze);
 const TCHAR* Readouts[]={TEXT("Damage"),TEXT("Armor"),TEXT("Life"),TEXT("Stamina")};
 int Totals[]={Sheet.Damage(),Sheet.Armor(),Sheet.HP(),int(Sheet.Stamina())};
@@ -39,23 +39,30 @@ for(int I=0;I<4;I++){
  Label(Readouts[I],A,T+634,16,Dim,1);
 }
 Label(TEXT("Proficiencies"),Sidebar,T+163,24,Ivory,0,true);
+Label(TEXT("Rank"),Sidebar+222,T+164,15,Dim,2);
 Label(TEXT("Click a weapon to see its arts"),L+1088,T+164,15,Gold,2);
-for(int I=0;I<8;I++){
- float B=T+193+I*50;
- bool Over=I<7&&Hot(550+I,Sidebar,B,518,47);
- bool Live=Style==I||(I==7&&Sheet.Shields());
- auto Mark=I<7?Ink(Auras[I].Hue):Gold;
- Box(Sidebar,B,518,47,Over?Fade(Mark,.23f):Live?Fade(Mark,.135f):Ink("231f1e"));
- if(Live)Line(Sidebar,B,Sidebar,B+47,Mark,3);
- if(I<7)Icon(I,Sidebar+31,B+23,17,Mark);else Tile(1,9,Sidebar+13,B+5,36);
- Label(Families[I],Sidebar+60,B+23,17,Live||Over?Ivory:Dim,0,true);
- Label(N(Sheet.RankOf(I)),Sidebar+222,B+23,18,Mark,2,true);
- Meter(Sidebar+246,B+12,250,7,PracticeBar(I),Mark);
- Label(PracticeLeft(I),Sidebar+246,B+32,14,Dim);
-}
-// Aggregate the eight independent proficiencies and the active trade roster.
+// Count exactly the visible rows so an undiscovered staff adds no rank.
+const int ProficiencyCount=Hero::MonkFamily+int(Sheet.MonkKnown());
+const float RowPitch=Sheet.MonkKnown()?45.f:50.f,RowHeight=RowPitch-3.f;
 int CombatTotal=0,TradeTotal=0;
-for(int I=0;I<8;I++)CombatTotal+=Sheet.RankOf(I);
+for(int I=0;I<ProficiencyCount;I++){
+ const float B=T+193+I*RowPitch,Mid=B+RowHeight*.5f;
+ const bool Staff=I==Hero::MonkFamily;
+ const bool Over=I!=7&&Hot(550+I,Sidebar,B,518,RowHeight);
+ const bool Live=Sheet.EquippedFamily()==I||(I==7&&Sheet.Shields());
+ const auto Mark=Staff?Ink("8fdcbe"):I<7?Ink(Auras[I].Hue):Gold;
+ Box(Sidebar,B,518,RowHeight,Over?Fade(Mark,.23f):Live?Fade(Mark,.135f):Ink("231f1e"));
+ if(Live)Line(Sidebar,B,Sidebar,B+RowHeight,Mark,3);
+ if(I==7)Tile(1,9,Sidebar+13,Mid-18,36);
+ else if(Staff&&!Host->StaffIcon)Tile(7,0,Sidebar+13,Mid-18,36);
+ else Icon(I,Sidebar+31,Mid,17,Mark);
+ const int Rank=Sheet.RankOf(I);
+ CombatTotal+=Rank;
+ Label(Families[I],Sidebar+60,Mid,17,Live||Over?Ivory:Dim,0,true,132);
+ Label(N(Rank),Sidebar+222,Mid,18,Mark,2,true);
+ Meter(Sidebar+246,Mid-11,250,7,PracticeBar(I),Mark);
+ Label(PracticeLeft(I),Sidebar+246,Mid+8,14,Dim,0,false,250);
+}
 for(int Job:Disciplines)TradeTotal+=TradeLevel(Sheet.Trades[Job]);
 const float BandY=T+602;
 Box(Sidebar,BandY,518,54,Ink("302820"));

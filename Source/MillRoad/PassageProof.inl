@@ -6,7 +6,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PassageProof"))){
   Check(Sheet.MonkStaff()&&CheckMonkSave(),TEXT("staff and quest flags persist"));
   const int Completed=Hero::AshClosed|Hero::ReefClosed|Hero::AshGiven|Hero::StaffGiven;
   Check((Sheet.Marks&Completed)==Completed,TEXT("both secret hunts complete"));
-  Check(Sheet.Items.ContainsByPredicate([](const Gear& G){return G.Relic==LegendId::Ashbringer;}),TEXT("sword retained on staff swap"));
+  Check(Sheet.Items.ContainsByPredicate([](const Gear& G){return G.Relic==LegendId::Assbringer;}),TEXT("sword retained on staff swap"));
   Check(Log.Shots>=16,TEXT("passage captures"));
   LeaveTrial();
   Check(!Trial&&!(Sheet.Marks&Completed),TEXT("restore original character"));
@@ -21,7 +21,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PassageProof"))){
  const V Approach=Ash?AshApproach():LastMasterApproach();
  const int Accepted=Ash?Hero::AshAccepted:Hero::ReefChart,Won=Ash?Hero::AshWon:Hero::ReefWon;
  const int Given=Ash?Hero::AshGiven:Hero::StaffGiven,Closed=Ash?Hero::AshClosed:Hero::ReefClosed;
- const auto Prize=Ash?LegendId::Ashbringer:LegendId::SloppyToppy;
+ const auto Prize=Ash?LegendId::Assbringer:LegendId::SloppyToppy;
  const auto PrizeIndex=[&](){return Sheet.Items.IndexOfByPredicate([&](const Gear& G){return G.Relic==Prize;});};
  const auto SpeakHere=[&](int Choice){
   LastMasterTick(0);Use();
@@ -37,6 +37,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PassageProof"))){
   Sheet.Level=99;Sheet.Skiff=0;OldSailing=Sheet.Trades[17];
   Travel(Island);
   Check(!DragonUse()&&!(Sheet.Marks&(Accepted|Won|Given|Closed)),TEXT("island gate before acceptance"));
+  Check(!Sheet.MonkKnown(),TEXT("no battle staff before recovery"));
   Travel(Anchor);
   Arrive(Approach);
   Check(V::Dist2D(Approach,Sites[Anchor].At)<(Ash?3200.:1500.),TEXT("giver near expected landmark"));
@@ -104,6 +105,15 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PassageProof"))){
  if(T==365)Shot(Ash?TEXT("Adamantite"):TEXT("Obsidian"));
  if(T==377)Shot(Ash?TEXT("AdamantiteFace"):TEXT("ObsidianFace"));
  if(T==392)Shot(Ash?TEXT("SwordPending"):TEXT("StaffPending"));
+ if(T==393){
+  Button(860);
+  Check(JournalHunt==int(Ash)&&!Sheet.MonkKnown(),TEXT("pin opens pending hunt without unlocking staff"));
+  Button(9672+int(!Ash));
+  Check(AshTracked()==Ash&&TrackReef(),TEXT("browsing leaves tracked hunt intact"));
+  Button(9672+int(Ash));Check(JournalHunt==int(Ash),TEXT("read pending hunt"));
+ }
+ if(T==397)Shot(Ash?TEXT("AdamantJournal"):TEXT("LastHuntJournal"));
+ if(T==399)SetPage(Play);
  if(T==400){
   // Leave exactly one slot, then strip the trial filler after collection.
   Sheet.Items.RemoveAt(FirstFiller,1);
@@ -116,18 +126,20 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PassageProof"))){
   Check(Sheet.Points==PointsBefore&&Sheet.Items.Num()==ItemsBefore,TEXT("one weapon and one award per hunt"));
   SetPage(Bag);PackPage=ItemIndex/50;Button(200+ItemIndex%50);Button(251);
   Check(PrizeIndex()==ItemIndex&&Sheet.Items[ItemIndex].Bound(),TEXT("bound reward cannot be sold"));
+  if(!Ash)Check(Sheet.MonkKnown()&&!Sheet.MonkStaff()&&Sheet.MonkTraining==0,TEXT("battle staff visible before equip"));
  }
- if(T==407)Shot(Ash?TEXT("AshbringerBag"):TEXT("StaffBag"));
+ if(T==407)Shot(Ash?TEXT("AssbringerBag"):TEXT("StaffBag"));
  if(T==411){
   Button(250);
   Check(Ash?Sheet.AshBlade():Sheet.MonkStaff(),TEXT("equip earned weapon"));
+  if(Ash)Check(uint16(Sheet.Kit[5].Relic)==14&&Sheet.Kit[5].Title()==TEXT("Assbringer"),TEXT("saved sword ID and display name"));
   SetPage(Play);HUD(false);ToastTime=0;
   Pan(Units[0].Feet()+Up*99,Units[0].Yaw+37,382,33,60);
  }
  if(T==421){
   const auto* Mesh=Ash?Units[0].AshMesh:Units[0].MonkMesh;
   Check(Mesh&&Mesh->IsVisible()&&!Mesh->GetComponentTransform().ContainsNaN(),TEXT("earned weapon rendered"));
-  Shot(Ash?TEXT("Ashbringer"):TEXT("Staff"));
+  Shot(Ash?TEXT("Assbringer"):TEXT("Staff"));
  }
  if(T==431){
   Log.Camera=false;HUD(true);
@@ -142,6 +154,29 @@ if(FParse::Param(FCommandLine::Get(),TEXT("PassageProof"))){
   SpeakHere(9863);Button(9863);
   Check(Menu==Play,TEXT("leave epilogue"));
   ROAD_LOG(Display,TEXT("ROAD passage area=%d island=%s reward=%s errors=%d"),Zone,*Sites[Island].Name,*Sheet.Kit[5].Title(),Log.Errors);
+ }
+ if(!Ash){
+  if(T==455){
+   const int SwordXP=Sheet.Training[0],MageXP=Sheet.Training[2];
+   Check(Sheet.Rank()==1&&Sheet.EquippedFamily()==Hero::MonkFamily,TEXT("independent starter rank"));
+   TrainWeapon(Hero::MonkFamily,Hero::PracticeAt(4)+11);
+   Check(Sheet.Rank()==4&&SwordXP==Sheet.Training[0]&&MageXP==Sheet.Training[2],TEXT("only battle staff ranked"));
+   Check(CheckMonkSave(),TEXT("partial battle staff XP persisted"));
+   SetPage(Stats);
+  }
+  if(T==460)Shot(TEXT("Proficiencies"));
+  if(T==462){Button(550);Check(Menu==Tree&&!MonkPage&&BrowseStyle==0,TEXT("view greatsword with staff"));}
+  if(T==468)Shot(TEXT("StaffRow"));
+  if(T==471){Button(9600);Check(MonkPage,TEXT("dedicated battle staff row"));}
+  if(T==478)Shot(TEXT("BattleStaff"));
+  if(T==480){
+   SetPage(Stats);Button(550+Hero::MonkFamily);
+   Check(Menu==Tree&&MonkPage,TEXT("open staff via stats"));
+   TrainWeapon(Hero::MonkFamily,Hero::PracticeAt(99));
+   TrainWeapon(Hero::MonkFamily,70);
+   Check(Sheet.Rank()==99&&Sheet.MonkTraining==Hero::PracticeAt(99),TEXT("battle staff XP cap"));
+   SetPage(Play);
+  }
  }
  return;
 }

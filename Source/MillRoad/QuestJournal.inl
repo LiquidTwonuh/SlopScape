@@ -12,6 +12,8 @@
  const bool Sealed=Stage==0&&!QS::Unlocked(*this,Viewed);
  const bool AtGiver=(Returning||Stage==0)&&!Sealed&&QS::NearGiver(*this,Viewed);
  const bool IsPinned=Pinned==Viewed;
+ const bool Choosing=Underway&&Entry.Steps[Stage-1].Kind==QS::Action::Choose&&QS::AtSite(*this,Viewed);
+ const bool ReadHunt=JournalHunt>=0&&HuntVisible(JournalHunt==1);
 
  // A thin bookmark under a district stays visible while browsing elsewhere.
  for(int I=0;I<7;++I){
@@ -46,7 +48,7 @@
   for(int I=FirstId;I<FirstId+10;++I){
    if(QS::Jobs[I].Main!=IsMain)continue;
    const int Status=QS::State(*this,I);
-   const bool Chosen=I==Viewed,Over=Hot(3100+I,Left,ListY,399,36);
+   const bool Chosen=!ReadHunt&&I==Viewed,Over=Hot(3100+I,Left,ListY,399,36);
    const bool Blocked=Status==0&&!QS::Unlocked(*this,I);
    if(Chosen||Over){
     Box(Left,ListY,399,36,Ink(Chosen?"553421":"393029"));
@@ -75,12 +77,24 @@
   }
  }
 
- // An atlas detail of the home district with the dialogue's copper mill seal.
+ // The map follows the selected giver or the active objective.
  const float Inset=Spine+22,Far=RightEdge-22,Width=Far-Inset;
+ auto TwoLines=[&](const FString& Text,float MidY,int Size,Col Tone){
+  if(TextMetrics->Measure(Text,Typeface(Size,false)).X<=Width*K){
+   Label(Text,Inset,MidY,Size,Tone,0,false,Width);return;
+  }
+  int Cut=0;
+  for(int I=1;I<Text.Len();++I)if(Text[I]==' '&&FMath::Abs(2*I-Text.Len())<FMath::Abs(2*Cut-Text.Len()))Cut=I;
+  Label(Text.Left(Cut),Inset,MidY-12,Size,Tone,0,false,Width);
+  Label(Text.Mid(Cut+1),Inset,MidY+12,Size,Tone,0,false,Width);
+ };
+ if(ReadHunt){
+#include "HuntJournal.inl"
+ }else{
+ // An atlas detail of the home district with the dialogue's copper mill seal.
  const float BannerW=RightEdge-Spine;
  if(Host->WorldMap){
-  const int Witness=Residents[ShareVoice+District];
-  const auto& Home=Merchants.IsValidIndex(Witness)?Merchants[Witness].Home:Hunts[District].Mentor;
+  const V Home=QS::Destination(*this,Viewed);
   const float Span=.30f,Height=Span*100.f/BannerW;
   const float U0=FMath::Clamp(.5f+float(Home.Y/520000.)-.78f*Span,0.f,1.f-Span);
   const float V0=FMath::Clamp(.5f-float(Home.X/520000.)-.5f*Height,0.f,1.f-Height);
@@ -105,20 +119,7 @@
  Label(Entry.Title,Inset,T+235,29,Ivory,0,true,Width-100);
  Label(QS::GiverName(Viewed)+TEXT("    /    ")+Regions[District],Inset,T+265,16,Dim,0,true,Width-100);
 
- // Balance the speaker's two lines at a word boundary. Short replies sit
- // in the same space without pushing the objectives up or down.
- const FString Quote=Sealed?TEXT("Continue this story with ")+QS::GiverName(Viewed)+TEXT(" in ")+Regions[District]+TEXT("."):
-   FString(TEXT("“"))+(Delivered?Entry.Reply:Entry.Request)+TEXT("”");
- int Split=0;
- if(TextMetrics->Measure(Quote,Typeface(17,false)).X>Width*K){
-  for(int I=1;I<Quote.Len();++I)
-   if(Quote[I]==' '&&FMath::Abs(2*I-Quote.Len())<FMath::Abs(2*Split-Quote.Len()))Split=I;
- }
- if(Split){
-  Label(Quote.Left(Split),Inset,T+312,17,Ivory,0,false,Width);
-  Label(Quote.Mid(Split+1),Inset,T+336,17,Ivory,0,false,Width);
- }else Label(Quote,Inset,T+324,17,Ivory,0,false,Width);
-
+ TwoLines(QS::Summary(Viewed),T+324,17,Ivory);
  Line(Inset,T+365,Far,T+365,Rule);
  if(Sealed){
   Label(TEXT("REQUIRES"),Inset,T+389,14,Gold,0,true);
@@ -129,10 +130,8 @@
   }
  }else if(!Underway&&!Delivered){
   Label(Returning?TEXT("ALL OBJECTIVES COMPLETE"):TEXT("TO START THIS QUEST"),Inset,T+389,15,PhaseInk,0,true);
-  Label(QS::Instruction(*this,Viewed),Inset,T+423,22,Ivory,0,true,Width);
-  const FString How=AtGiver?TEXT("Close the journal and press ")+KeyText(10)+TEXT(" to talk."):
-    FString(Returning?TEXT("Look for the green ? above "):TEXT("Look for the gold ! above "))+QS::GiverName(Viewed)+TEXT(".");
-  Label(How,Inset,T+456,17,Dim,0,false,Width);
+  Label(QS::Location(*this,Viewed),Inset,T+414,20,Ivory,0,true,Width);
+  TwoLines(QS::GiverDirections(*this,Viewed,Returning),T+452,17,Dim);
  }else{
   const int StepsInStory=QS::Count(Viewed);
   const FString Progress=Delivered?FString(TEXT("COMPLETED")):TEXT("STEP ")+N(Stage)+TEXT(" OF ")+N(StepsInStory);
@@ -154,7 +153,6 @@
  Label(Delivered?TEXT("COLLECTED"):TEXT("REWARD"),Inset,T+515,14,Gold,0,true);
  Label(QS::Reward(Viewed),Far,T+515,17,Delivered?Leaf:Ivory,2,true,Width-115);
 
- const bool Choosing=Underway&&Entry.Steps[Stage-1].Kind==QS::Action::Choose&&QS::AtSite(*this,Viewed);
  if(Choosing){
   FString FirstAnswer,SecondAnswer;
   FString(Entry.Steps[Stage-1].Text).Split(TEXT("|"),&FirstAnswer,&SecondAnswer);
@@ -166,7 +164,7 @@
   if(FollowId>=0)Btn(3100+FollowId,FString(TEXT("Next    /    "))+QS::Jobs[FollowId].Title,Inset,T+543,Width,43,false,17);
   else Label(TEXT("Quest complete"),(Inset+Far)*.5f,T+564,17,Leaf,1,true);
  }else if(AtGiver){
-  Label(TEXT("Nearby    /    ")+QS::GiverName(Viewed),Inset,T+565,17,PhaseInk,0,true,Width-245);
+  Label(TEXT("Close journal    /    ")+KeyText(10)+TEXT(" to talk"),Inset,T+565,17,PhaseInk,0,true,Width-245);
   if(!IsPinned)Btn(3400+Viewed,Returning?TEXT("Track return"):TEXT("Track this offer"),Far-230,T+543,230,43,false,17);
  }else if(!Sealed){
   const bool Unpin=IsPinned&&!Trial;
@@ -177,6 +175,7 @@
   Label(HintText,Inset,T+565,16,IsPinned?CurrentInk:Dim,0,true,Width-245);
   Btn(Unpin?3500:3400+Viewed,Call,Far-230,T+543,230,43,!Unpin,17);
  }
+ }
  Line(Left,T+615,RightEdge,T+615,Bronze);
  float FooterEdge=RightEdge-22;
  auto FooterBtn=[&](int Code,const TCHAR* Caption,float Span,bool Active=false){
@@ -185,11 +184,10 @@
   FooterEdge-=9;
  };
  const bool ShowJump=Pinned>=0&&Pinned!=Viewed;
- if(Pinned>=0&&(Trial||ShowJump||AtGiver||Choosing))FooterBtn(3500,TEXT("Untrack"),117);
- if(ShowJump)FooterBtn(3100+Pinned,TEXT("View tracked"),142);
- const bool OnLastHunt=TrackReef()&&!AshTracked();
- if(Sheet.Marks&Hero::AshAccepted)FooterBtn(9671,AshTracked()?TEXT("Adamant    On"):TEXT("Adamant"),136,AshTracked());
- if(Sheet.Marks&(4<<6))FooterBtn(9670,OnLastHunt?TEXT("Last hunt    On"):TEXT("One Last Hunt"),153,OnLastHunt);
+ if(!ReadHunt&&Pinned>=0&&(Trial||ShowJump||AtGiver||Choosing))FooterBtn(3500,TEXT("Untrack"),117);
+ if(ShowJump&&!ReadHunt)FooterBtn(3100+Pinned,TEXT("View tracked"),142);
+ if(HuntVisible(true))FooterBtn(9673,TEXT("Heart of Adamant"),161,JournalHunt==1);
+ if(HuntVisible(false))FooterBtn(9672,TEXT("One Last Hunt"),148,JournalHunt==0);
  const float FooterWidth=FooterEdge-Left-32;
  int Freed=0;
  for(int Warden=0;Warden<7;++Warden)Freed+=int((Sheet.Marks&(4<<Warden))!=0);
@@ -202,5 +200,5 @@
  if(TrackReef()){
   Label(AshTracked()?TEXT("ADAMANT    /    TRACKED"):TEXT("ONE LAST HUNT    /    TRACKED"),Left+18,T+629,14,Gold,0,true,FooterWidth);
   Label(ReefGoal(),Left+18,T+651,17,Ivory,0,true,FooterWidth);
- }else Label(Footer,Left+18,T+641,16,JournalNote.IsEmpty()?Dim:Gold,0,true,FooterWidth);
+ }else Label(ReadHunt?FString(TEXT("Select a quest on the left to return.")):Footer,Left+18,T+641,16,JournalNote.IsEmpty()?Dim:Gold,0,true,FooterWidth);
 }

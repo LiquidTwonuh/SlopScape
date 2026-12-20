@@ -1,13 +1,15 @@
 // -RoadProof -MonkReel -benchmark -fps=60 -nosound -RenderOffscreen
-// Fixed 60 Hz simulation, 420 consecutive images at 30 fps.
+// Fixed 60 Hz simulation, all five strikes and ten arts sampled at 30 fps.
 if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
  if(Frame<5)return;
  struct FStaffTake {int Art,Length,Hits;float Range,Angle,Arc,Radius,Height;};
  constexpr FStaffTake Sequence[]={
-  {-2,144,0,0,39,40,428,105}, {-1,158,5,187,224,25,500,122},
-  {3,94,3,194,195,22,489,114}, {4,92,1,193,217,27,531,125},
-  {0,112,1,535,228,-10,738,158}, {8,120,1,209,216,27,638,166},
-  {9,120,2,181,248,-36,514,121}
+  {-2,126,0,0,39,40,428,105}, {-1,160,5,187,224,25,500,122},
+  {0,108,1,535,228,-10,738,158}, {1,96,2,223,211,37,493,113},
+  {2,94,1,176,240,-22,445,115}, {3,94,3,327,200,24,488,114},
+  {4,98,1,392,222,27,570,135}, {5,94,0,221,92,52,426,115},
+  {6,84,1,335,221,-24,479,112}, {7,84,1,270,246,-18,552,117},
+  {8,116,1,539,216,27,674,166}, {9,116,2,372,248,-36,584,135}
  };
  struct FStaffFilm{
   int Take=0,Start=5,Out=0,Errors=0,Seen=0;
@@ -18,7 +20,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
   LoadKeys(true);TrialBuild(6,0);
   Sandbox.Freeze=Sandbox.Immortal=true;
   for(auto& Item:Sheet.Kit){Item.Affix=0;Item.Sigil=0;}
-  Sheet.Nodes[0]=Sheet.Training[0]=0;
+  Sheet.Nodes[0]=Sheet.MonkTraining=0;
   Sheet.Kit[5].Quality=3;Sheet.Kit[5].Relic=LegendId::SloppyToppy;Sheet.Marks|=Hero::StaffGiven;
   if(auto* Hud=PC->GetHUD())Hud->bShowHUD=false;
   FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(Host,[this](UWorld* Current,ELevelTick,float){
@@ -49,6 +51,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
  Foe.Push=V::ZeroVector;
  if(T==-Settle){
   Sync();TestHits=0;ToastTime=0;Mana=Stamina=100;
+  Sandbox.Immortal=Cut.Art!=2;P.Stun=0;P.HP=P.Max;
   if(Opening)Move(0,-5.8f,0);
   else{
    // Keep the road sign out of the orbit, including the wide vault shot.
@@ -70,6 +73,7 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
    if(P.Variant==4&&Held.Contains(EKeys::LeftMouseButton))Input(EKeys::LeftMouseButton,IE_Released,0);
   }
  }else Tap(BarKeys[Cut.Art],Film.Start+Settle+19);
+ if(Cut.Art==2&&T==26)Hurt(10,Foe.Feet(),1);
  const float Fraction=Ease(Sat(T/float(Cut.Length)));
  const float Angle=Cut.Angle+Cut.Arc*Fraction;
  const V Center=FMath::Lerp(P.Feet(),Foe.Feet(),Opening?0.:Vault?.44:.32)+Up*Cut.Height;
@@ -77,6 +81,6 @@ if(Proof&&FParse::Param(FCommandLine::Get(),TEXT("MonkReel"))){
  const double Weight=T==-Settle?1.:Vault?.33:.20;
  Film.Eye=FMath::Lerp(Film.Eye,Spot,Weight);Film.Look=FMath::Lerp(Film.Look,Center,Weight);
  if(T>=0&&T%2==0)FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
-  FPaths::ProjectSavedDir()/FString::Printf(TEXT("MonkReel/F%04d.png"),Film.Out++)),false,false);
+  FPaths::ProjectSavedDir()/FString::Printf(TEXT("MonkShow/F%04d.png"),Film.Out++)),false,false);
  return;
 }

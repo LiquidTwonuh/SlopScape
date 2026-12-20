@@ -2,29 +2,33 @@
 // It never changes the live weapon, its cooldowns or the mannequin.
 const float BookX=M-710,BookY=VCenter-380,A0=BookX+319;
 const int School=FMath::Clamp(BrowseStyle,0,6);
-const bool Worn=School==Style&&!Sheet.MonkStaff();
+const bool Worn=School==Sheet.EquippedFamily();
 const auto Accent=Ink(Auras[School].Hue);
 const auto Rule=Ink("665137");
 Hero View=Sheet;
 View.Kit[5].Style=School;
+View.Kit[5].Relic=LegendId::None;
 Panel(BookX,BookY,1420,760,true);
 Box(BookX+34,BookY+102,259,610,Fade(Deep,.43));
 Line(BookX+301,BookY+58,BookX+301,BookY+704,Rule);
 Label(TEXT("Weapon arts"),BookX+70,BookY+64,28,Ivory,0,true);
-for(int I=0;I<7;I++){
- float A=BookX+42,B=BookY+107+I*75;
- bool Over=Hot(540+I,A,B,247,69);
- auto Mark=Ink(Auras[I].Hue);
- bool Active=School==I;
+const float RowPitch=Sheet.MonkKnown()?66.f:75.f;
+for(int RowIndex=0;RowIndex<7+int(Sheet.MonkKnown());++RowIndex){
+ const bool Staff=RowIndex==7;
+ const int Family=Staff?Hero::MonkFamily:RowIndex;
+ const float A=BookX+42,B=BookY+107+RowIndex*RowPitch,HtRow=RowPitch-5.f;
+ const bool Over=Hot(Staff?9600:540+Family,A,B,247,HtRow);
+ const auto Mark=Staff?Ink("8fdcbe"):Ink(Auras[Family].Hue);
+ const bool Active=School==Family,Equipped=Family==Sheet.EquippedFamily();
  if(Active||Over){
-  Box(A,B,247,69,Fade(Mark,Active?.16f:.075f));
-  Line(A,B,A,B+69,Mark,3);Gem(A+247,B+34,5,Mark,2);
+  Box(A,B,247,HtRow,Fade(Mark,Active?.16f:.075f));
+  Line(A,B,A,B+HtRow,Mark,3);Gem(A+247,B+HtRow*.5f,5,Mark,2);
  }
- Icon(I,A+34,B+34,23,Active?Mark:Bronze);
- Label(Styles[I],A+66,B+18,17,Active||Over?Ivory:Dim,0,true);
- Label(N(Sheet.RankOf(I)),A+233,B+18,17,Active?Mark:Gold,2,true);
- Meter(A+65,B+32,170,7,PracticeBar(I),Mark);
- Label(I==Style?FString(Sheet.MonkStaff()?TEXT("Shared staff rank"):TEXT("Equipped")):PracticeLeft(I),A+66,B+51,13,I==Style?Leaf:Dim,0,I==Style);
+ Icon(Family,A+34,B+HtRow*.5f,22,Active||Equipped?Mark:Bronze);
+ Label(Staff?Families[Family]:Styles[Family],A+66,B+16,17,Active||Over||Equipped?Ivory:Dim,0,true);
+ Label(N(Sheet.RankOf(Family)),A+233,B+16,17,Active||Equipped?Mark:Gold,2,true);
+ Meter(A+65,B+29,170,7,PracticeBar(Family),Mark);
+ Label(Equipped?FString(TEXT("Equipped")):PracticeLeft(Family),A+66,B+48,13,Equipped?Leaf:Dim,0,Equipped);
 }
 Label(TEXT("Shields"),BookX+65,BookY+661,17,Gold,0,true);
 Label(N(Sheet.RankOf(7)),BookX+275,BookY+661,17,Ivory,2,true);
@@ -131,6 +135,7 @@ Line(A0,BookY+644,A0+1052,BookY+644,Rule);
 // separate from the key chip so a summon never starts key capture.
 {
  const float Y0=BookY+656;
+ const bool CanInvoke=Style==School;
  const bool Lit=Aura==School;
  const bool Hover=Hot(534,A0,Y0,230,58);
  const auto Tone=Lit?Accent:Hover?Gold:Rule;
@@ -139,9 +144,9 @@ Line(A0,BookY+644,A0+1052,BookY+644,Rule);
  if(School==5)Tile(5,0,A0+7,Y0+7,44);
  else Icon(School,A0+29,Y0+29,22,Tone);
  Label(Auras[School].Name,A0+61,Y0+18,17,Lit?Accent:Ivory,0,true);
- FString Action=!Worn?FString(TEXT("Equip "))+Styles[School]:Lit?TEXT("ACTIVE   /   Dismiss"):
+ FString Action=!CanInvoke?FString(TEXT("Equip "))+Styles[School]:Lit?TEXT("ACTIVE   /   Dismiss"):
   Mana<10?TEXT("Needs 10 MP"):School==5?TEXT("Summon hammers"):TEXT("Activate aura");
- Label(Action,A0+61,Y0+40,13,Lit?Leaf:Worn?Gold:Dim,0,true);
+ Label(Action,A0+61,Y0+40,13,Lit?Leaf:CanInvoke?Gold:Dim,0,true);
  Label(Auras[School].Bonus,A0+245,Y0+17,15,Ivory);
  Label(TEXT("10 MP to activate    /    Regenerate 4 fewer MP per second"),A0+245,Y0+41,13,Dim);
  Btn(511,TEXT("Bind aura   ")+KeyText(11),A0+622,Y0+7,137,44,false,KeyText(11).Len()>5?12:14);

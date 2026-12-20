@@ -3,6 +3,7 @@
 
 namespace Road::Story {
 #include "RegionQuests.inl"
+#include "QuestSummaries.inl"
 
 // A save already has 32 ledger words. Five journeys fit in each of the
 // fourteen spare words. Low three bits are the stage, high three are the
@@ -69,6 +70,67 @@ static int Pay(int Id){return (Id/10+1)*(Jobs[Id].Main?65:35);}
 static int Experience(int Id){return (Id/10+1)*(Jobs[Id].Main?400:205);}
 FString Reward(int Id){return FString::Printf(TEXT("%d XP    ·    %d silver"),Experience(Id),Pay(Id));}
 FString GiverName(int Id){return Resident(Id/10,Jobs[Id].Giver);}
+const TCHAR* Summary(int Id){return Id>=0&&Id<Total?Summaries[Id]:TEXT("");}
+
+FString WaystoneName(const FRoadGame& G,int Area){
+ if(Area<0||Area>=int(UE_ARRAY_COUNT(Regions)))return {};
+ FString Name=G.Hunts[Area].Name;
+ if(Name.IsEmpty())Name=Regions[Area];
+ Name.RemoveFromStart(TEXT("The "));
+ return Name+TEXT(" waystone");
+}
+
+// Masters and witnesses stand by the waystone. Each inland town and port
+// has its own exchange. Use the same sites as ReadWorld and ReadRooms.
+static const FRoadGame::Site* SpeakerSite(const FRoadGame& G,int Area,int Role){
+ const int Kind=Role==5||Role==8?0:Role==6||Role==7?6:1;
+ return G.Sites.FindByPredicate([&](const FRoadGame::Site& Place){return Place.Tier==Area&&Place.Kind==Kind;});
+}
+static FString SpeakerLocation(const FRoadGame& G,int Area,int Role){
+ const auto* Site=SpeakerSite(G,Area,Role);
+ if(!Site)return Regions[Area];
+ if(!Site->Kind)return WaystoneName(G,Area);
+ return FString(Regions[Area])+TEXT(" / ")+Site->Name;
+}
+
+static const TCHAR* Bearing(V Delta){
+ // The atlas plots +X north and +Y east.
+ static constexpr const TCHAR* Points[]={TEXT("north"),TEXT("northeast"),TEXT("east"),TEXT("southeast"),
+  TEXT("south"),TEXT("southwest"),TEXT("west"),TEXT("northwest")};
+ return Points[FMath::RoundToInt(Delta.Rotation().Yaw/45.)&7];
+}
+FString GiverDirections(const FRoadGame& G,int Id,bool Returning){
+ if(Id<0||Id>=Total)return {};
+ const int Area=Id/10,Role=Jobs[Id].Giver;
+ const FString Start=FString(Returning?TEXT("Return to "):TEXT("Find "))+GiverName(Id);
+ const auto* Site=SpeakerSite(G,Area,Role);
+ if(!Site)return Start+TEXT(" in ")+Regions[Area]+TEXT(".");
+ if(Role==8){
+  // The cart changes its load after Flintjaw falls. Other landmarks in
+  // ShareProps keep their silhouettes when the road reopens.
+  static constexpr const TCHAR* Props[]={TEXT("flour wagon"),TEXT("cider barrels"),TEXT("well"),
+   TEXT("rescue sled"),TEXT("three headstones"),TEXT("three lanterns"),TEXT("pay desk")};
+  static_assert(UE_ARRAY_COUNT(Props)==UE_ARRAY_COUNT(Regions));
+  const TCHAR* Prop=Area==0&&(G.Sheet.Marks&4)?TEXT("bread cart"):Props[Area];
+  return Start+TEXT(" by the ")+Prop+TEXT(" near the ")+WaystoneName(G,Area)+TEXT(".");
+ }
+ if(Role==5)return Start+TEXT(" just ")+Bearing(G.Hunts[Area].Mentor-Site->At)+TEXT(" of the ")+WaystoneName(G,Area)+TEXT(".");
+ const FString Exchange=Site->Name+TEXT(" exchange");
+ if(Role==0||Role==6){
+  const auto* Stone=SpeakerSite(G,Area,5);
+  if(!Stone)return Start+TEXT(" at the ")+Exchange+TEXT(".");
+  return Start+TEXT(" at the ")+Exchange+TEXT(", ")+Bearing(Site->At-Stone->At)+TEXT(" of the ")+WaystoneName(G,Area)+TEXT(".");
+ }
+ const TCHAR* Shop=Role==1?TEXT("forge"):Role==2?TEXT("general store"):Role==3?TEXT("inn"):
+                   Role==4?TEXT("apothecary"):TEXT("shipyard");
+ // Measure from the outdoor trader to the shopkeeper, using the same
+ // resident slots as Talk. This also covers the port's shipwright.
+ const int First=Area?6+(Area-1)*8:0;
+ const int Seller=G.Residents[First+(Role==7?6:0)],Clerk=G.Residents[First+Role];
+ const FString Inside=Start+TEXT(" inside the ")+Shop;
+ if(!G.Merchants.IsValidIndex(Clerk)||!G.Merchants.IsValidIndex(Seller))return Inside+TEXT(" at ")+Site->Name+TEXT(".");
+ return Inside+TEXT(" ")+Bearing(G.Merchants[Clerk].Home-G.Merchants[Seller].Home)+TEXT(" of the ")+Exchange+TEXT(".");
+}
 
 static V Door(const FRoadGame& G,int Area,int Role){
  if(Role==8){
@@ -147,11 +209,12 @@ V Destination(const FRoadGame& G,int Id){
  return Site?Site->At:Area.Search;
 }
 FString Location(const FRoadGame& G,int Id){
+ if(Id<0||Id>=Total)return {};
  const auto* S=Current(G,Id);
- if(!S||S->Kind==Action::Deliver)return Regions[Id/10];
+ if(!S||S->Kind==Action::Deliver)return SpeakerLocation(G,Id/10,Jobs[Id].Giver);
+ if(S->Kind==Action::Talk)return SpeakerLocation(G,S->Region,S->Target);
  FString Place;
- if(S->Kind==Action::Talk)Place=Resident(S->Region,S->Target);
- else if(S->Kind==Action::Hunt)Place=S->Target>=2?G.Hunts[S->Region].Chiefs[S->Target-2]:FString(S->Target?TEXT("Raiders"):TEXT("Beasts"));
+ if(S->Kind==Action::Hunt)Place=S->Target>=2?G.Hunts[S->Region].Chiefs[S->Target-2]:FString(S->Target?TEXT("Raiders"):TEXT("Beasts"));
  else if(!S->Region&&S->Target==5)Place=G.Hunts[0].Landmark;
  else if(const auto* Site=FindSite(G,*S))Place=Site->Name;
  return FString(Regions[S->Region])+TEXT("    /    ")+Place;
@@ -190,7 +253,12 @@ FString Instruction(const FRoadGame& G,int Id){
   if(Step->Kind==Action::Choose&&!AtSite(G,Id))return TEXT("Decide at ")+Location(G,Id);
   return Objective(G,Id,Stage-1);
  }
- return FString(Stage==Ready?TEXT("Return to "):TEXT("Speak to "))+GiverName(Id)+TEXT(" in ")+Regions[Id/10];
+ const int Area=Id/10;
+ const auto* Site=SpeakerSite(G,Area,Jobs[Id].Giver);
+ const FString What=FString(Stage==Ready?TEXT("Return to "):TEXT("Speak to "))+GiverName(Id);
+ if(!Site)return What+TEXT(" in ")+Regions[Area];
+ if(!Site->Kind)return What+TEXT(" by the ")+WaystoneName(G,Area);
+ return What+(Area?TEXT(" in "):TEXT(" on "))+Site->Name;
 }
 // Remember only the tracked choice for interaction, but let kills and
 // conversations advance any accepted story, even when its panel is hidden.

@@ -108,7 +108,7 @@ if(Menu==TitleScreen){
    Label(N(I+1),A+51,YY+29,15,Dim,1,true);
    if(Profile.Level>0){
     ItemArt(Profile.Weapon,A+92,YY+29,22,Brass);
-    Label(FString(Styles[Profile.Weapon.Style])+TEXT("    /    Lv ")+N(Profile.Level),A+126,YY+16,17,Ivory,0,true);
+    Label(FString(Profile.Weapon.Relic==LegendId::SloppyToppy?Families[Hero::MonkFamily]:Styles[Profile.Weapon.Style])+TEXT("    /    Lv ")+N(Profile.Level),A+126,YY+16,17,Ivory,0,true);
     Label(Regions[Profile.RegionId],A+126,YY+41,15,Dim);
     Label(TEXT("Continue"),A+428,YY+29,15,Surf,2,true);
    }else if(Profile.Level<0)Label(TEXT("Unreadable save"),A+83,YY+29,18,Gold);
@@ -125,7 +125,7 @@ if(Menu==TitleScreen){
    Panel(A+15,B+82,540,269,true);
    Label(TEXT("Reset slot ")+N(Resetting+1)+TEXT("?"),Axis,B+143,29,Gold,1,true);
    auto& Pick=SaveRows[Resetting];
-   Label(Pick.Level>0?FString(Styles[Pick.Weapon.Style])+TEXT("    /    Level ")+N(Pick.Level)+TEXT("    /    ")+Regions[Pick.RegionId]:TEXT("Unreadable save"),Axis,B+186,17,Ivory,1,true);
+   Label(Pick.Level>0?FString(Pick.Weapon.Relic==LegendId::SloppyToppy?Families[Hero::MonkFamily]:Styles[Pick.Weapon.Style])+TEXT("    /    Level ")+N(Pick.Level)+TEXT("    /    ")+Regions[Pick.RegionId]:TEXT("Unreadable save"),Axis,B+186,17,Ivory,1,true);
    Label(TEXT("All character progress in this slot will be cleared."),Axis,B+222,16,Dim,1);
    Btn(5814,TEXT("Keep character"),Axis-211,B+255,202,49,!FrontChoice);
    Btn(5840,TEXT("Reset slot"),Axis+9,B+255,202,49,FrontChoice==1);

@@ -26,6 +26,10 @@
 class UProceduralMeshComponent;
 namespace Road {
 using V=FVector;
+inline bool ClassicMonk(){
+ static const bool Legacy=FParse::Param(FCommandLine::Get(),TEXT("ClassicMonk"));
+ return Legacy;
+}
 inline const TCHAR* const StoreNames[]={TEXT("Home"),TEXT("Blacksmith"),TEXT("General Goods"),TEXT("Wayfarer Inn"),TEXT("Apothecary"),TEXT("Shipwright")};
 inline const V Up(0,0,1),Right(0,1,0),Front(1,0,0);
 inline float Sat(float X){return FMath::Clamp(X,0.f,1.f);}
@@ -101,7 +105,7 @@ inline const TCHAR* const Affixes[]={TEXT(""),TEXT("Critical chance"),TEXT("Cool
 // Values are persistent save keys. New entries go at the end of the catalogue.
 enum class LegendId : uint16 {
  None=0, Landslide=1, Breakwater=2, Fuse=3, Knife=4, Stormstring=5, Bell=6, Ferryman=7,
- Vigil=8, Crowflight=9, Hearth=10, Hours=11, Saltwind=12, SloppyToppy=13, Ashbringer=14
+ Vigil=8, Crowflight=9, Hearth=10, Hours=11, Saltwind=12, SloppyToppy=13, Assbringer=14
 };
 struct LegendInfo {
  LegendId Id;
@@ -118,7 +122,7 @@ struct Gear {
  bool Smithed=false;
  static int SmithPower(int Tier,int Slot);
  bool CanImprove(int Rank)const;
- bool Bound()const{return Relic==LegendId::SloppyToppy||Relic==LegendId::Ashbringer;}
+ bool Bound()const{return Relic==LegendId::SloppyToppy||Relic==LegendId::Assbringer;}
  const LegendInfo* Legend()const;
  void AssignLegend(FRandomStream* Dice=nullptr);
  int Look()const{return Slot==5||!Family?0:1+Tier+7*(Family-1);}
@@ -137,7 +141,7 @@ struct ForgeQuote {
  int Need[14]={},XP=0,Gate=0,Count=0,BossPower[6]={};
  FString Block;
 };
-inline const TCHAR* const Families[]={TEXT("Two-handed"),TEXT("Swords"),TEXT("Staves"),TEXT("Daggers"),TEXT("Bows"),TEXT("Maces"),TEXT("Scepters"),TEXT("Shields")};
+inline const TCHAR* const Families[]={TEXT("Two-handed"),TEXT("Swords"),TEXT("Staves"),TEXT("Daggers"),TEXT("Bows"),TEXT("Maces"),TEXT("Scepters"),TEXT("Shields"),TEXT("Battle staff")};
 // One table drives the combat clock, the shaft curves and the damage budget.
 // Times are seconds before weapon haste. Recovery may chain at 59 percent.
 inline constexpr int GreatswordCount=5;
@@ -162,14 +166,15 @@ struct Hero {
   const int N=Stock(Id);
   return FMath::Min(1000000-N,StackSize*(FMath::Max(0,PackSize-PackUsed())+Stacks(N))-N);
  }
- int ShieldTraining=0;
+ static constexpr int MonkFamily=8;
+ int ShieldTraining=0,MonkTraining=0;
 #include "GuildHero.inl"
  int Level=1,XP=0,Points=1,StatPoints=3,Kills=0,Coins=0,Marks=0,Flasks=3,ManaPots=2;
  int Roads=1, Refuge=0,Skiff=0;
  int Trades[18]={},Cargo[10]={};
  uint64 Finds[4]={};
  int Order[7][10]={},Nodes[7]={};
- bool Has(int I)const{return (Nodes[Style()]&(1<<I))!=0;}
+ bool Has(int I)const{return !MonkStaff()&&(Nodes[Style()]&(1<<I))!=0;}
  bool CanLearn(int Family,int I)const{
   auto Knows=[&](int Node){return (Nodes[Family]&(1<<Node))!=0;};
   return !Knows(I)&&(!I||Knows(I<3?0:(I==5?3:I-2))||(I==5&&Knows(4)));
@@ -178,7 +183,7 @@ struct Hero {
  // Bits 0..15 store chests, Warden victories and exchange payouts.
  static constexpr int Wardens=127<<2,ReefChart=1<<16,ReefWon=1<<17,StaffGiven=1<<18;
  static constexpr int ReefPinned=1<<25,ReefClosed=1<<26,AshAccepted=1<<27,AshWon=1<<28,AshGiven=1<<29,AshClosed=1<<30,AshPin=MIN_int32;
- bool AshBlade()const{return Kit[5].Relic==LegendId::Ashbringer&&Kit[5].Quality==3;}
+ bool AshBlade()const{return Kit[5].Relic==LegendId::Assbringer&&Kit[5].Quality==3;}
  bool MonkStaff()const{return Kit[5].Relic==LegendId::SloppyToppy&&Kit[5].Quality==3;}
  bool MonkKnown()const{return (Marks&StaffGiven)!=0;}
  int MonkRank(int I)const{return (Marks>>(19+2*I))&3;}
@@ -212,17 +217,25 @@ struct Hero {
  bool Active(int Id)const{return SigilPoints(Id)>=2;}
  int Style()const{return Kit[5].Style;}
  int Need()const{return 70+Level*37+Level*Level*2;}
- // The seven original training slots retain their values. Shields train
- // independently through blocks and parries, shared by both shield kits.
+ // Style selects a rig and one of the original loadouts. A bound battle
+ // staff uses the two-handed rig but has its own proficiency and talents.
+ int EquippedFamily()const{return MonkStaff()?MonkFamily:Style();}
+ int& PracticeXP(int Family){
+  check(Family>=0&&Family<=MonkFamily);
+  return Family==MonkFamily?MonkTraining:Family==7?ShieldTraining:Training[Family];
+ }
  static constexpr int PracticeAt(int RankValue){return 70*(RankValue-1)*(RankValue-1);}
- int Practice(int Family)const{return FMath::Clamp(Family==7?ShieldTraining:Training[Family],0,PracticeAt(99));}
+ int Practice(int Family)const{
+  if(Family<0||Family>MonkFamily)return 0;
+  return FMath::Clamp(Family==MonkFamily?MonkTraining:Family==7?ShieldTraining:Training[Family],0,PracticeAt(99));
+ }
  int RankOf(int Family)const{int XPValue=Practice(Family);int R=1+int(FMath::Sqrt(double(XPValue)/70.));if(R<99&&XPValue>=PracticeAt(R+1))R++;return FMath::Clamp(R,1,99);}
- int Rank()const{return RankOf(Style());}
+ int Rank()const{return RankOf(EquippedFamily());}
  bool Shields()const{return Style()==1||Style()==5;}
  float WeaponTempo()const{return .012f*FMath::Min(Rank(),20)+.002f*FMath::Max(Rank()-20,0);}
  float MasteryPower()const{return .025f*FMath::Min(19,Rank()-1)+.005f*FMath::Max(Rank()-20,0);}
  int ShieldArmor()const{return Shields()?RankOf(7)-1:0;}
- int Perk(int I)const{return Perks[Style()][I];}
+ int Perk(int I)const{return MonkStaff()?0:Perks[Style()][I];}
  int HP()const{return 100+12*(Level-1)+12*Attributes[1];}
  float Stamina()const{return 100+5*Attributes[4];}
  int Armor()const{int N=Attributes[0]+ShieldArmor()+(Style()==1&&Has(2)?20:0);for(int I=0;I<5;I++)N+=Kit[I].Power;return N;}
@@ -658,6 +671,7 @@ struct FRoadGame {
  struct Workshop{
   int Page=0,Slot=5,Rarity=2,Affix=1,Sigil=0,Foe=0,Count=1,Level=1,Amount=10,Harbor=0;
   int Family=0;
+  bool EditMonkRank=false;
   Road::Gear MakeGear(int GearSlot,int Tier,int Style)const{
    Road::Gear G;
    G.Slot=GearSlot;G.Tier=Tier;G.Style=Style;G.Family=GearSlot==5?0:Family;
@@ -675,7 +689,7 @@ struct FRoadGame {
  // preset or the creative preview switch may waive a weapon rank.
  bool PreviewAll()const{return Trial&&Sandbox.PreviewSkills;}
  bool SkillReady(int Family,int Art)const{
-  if(Family==0&&Sheet.MonkStaff()&&Art>=0&&Art<10)return true;
+  if(Family==Road::Hero::MonkFamily)return Sheet.MonkKnown()&&Art>=0&&Art<10;
   return Family>=0&&Family<7&&Art>=0&&Art<20&&(Sheet.Unlocked(Family,Art)||PreviewAll());
  }
  void ProgressProof();

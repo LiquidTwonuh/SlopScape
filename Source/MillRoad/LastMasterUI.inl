@@ -40,20 +40,20 @@ if(Menu==LastMasterPage){
    FirstLine=Ash?TEXT("I put the last of my son's steel into a bell."):TEXT("When the Sovereign died, something hauled his chain back out to sea.");
    SecondLine=Ash?TEXT("The dragon swallowed it whole. I can hear it every time he turns."):
                        TEXT("His end was still warm. I need a hunter for the other end.");
-   Objective=Ash?TEXT("Hunt Silex, the adamantite dragon    /    Mirror Atoll    /    Level 89    /    Ashbringer, a greatsword"):
+   Objective=Ash?TEXT("Hunt Silex, the adamantite dragon    /    Mirror Atoll    /    Level 89    /    Assbringer, a greatsword"):
                  TEXT("Hunt Vesperax, the Obsidian Dragon    /    Furnace Reef    /    Level 99    /    Monk battle staff");
   }else if(Choice==9863){
    FirstLine=Ash?TEXT("I cast a little handbell for the ferry."):TEXT("Maud came by to ask what to put down for my occupation.");
    SecondLine=Ash?TEXT("First time the boatman rang it, I slept right through."):TEXT("Told her I might try fishing.");
    Objective=Ash?TEXT("Heart of Adamant    /    Complete"):TEXT("One Last Hunt    /    Complete");
   }else if(Choice==9862){
-   FirstLine=Ash?TEXT("Ashbringer. That was what my son called his first blade."):TEXT("Found the far end of the chain in the shallows.");
+   FirstLine=Ash?TEXT("Assbringer. That was what my son called his first blade."):TEXT("Found the far end of the chain in the shallows.");
    SecondLine=Ash?TEXT("He made it out of a nail. Carried it everywhere."):TEXT("I'd like to hang it from the pier. Give the mussels something to grow on.");
-   Objective=Ash?TEXT("Dragon slain    /    Ashbringer recovered"):TEXT("Vesperax slain    /    Battle staff recovered");
+   Objective=Ash?TEXT("Dragon slain    /    Assbringer recovered"):TEXT("Vesperax slain    /    Battle staff recovered");
   }else if(Won&&!Claimed){
    FirstLine=Ash?TEXT("You left the sword on Mirror Atoll."):TEXT("Your staff is still out on Furnace Reef.");
    SecondLine=TEXT("Make room in your pack. I'll see you back across.");
-   Objective=Ash?TEXT("Free one pack slot and return for Ashbringer."):TEXT("Free one pack slot and return for the battle staff.");
+   Objective=Ash?TEXT("Free one pack slot and return for Assbringer."):TEXT("Free one pack slot and return for the battle staff.");
   }else{
    FirstLine=Ash?TEXT("The ferryman knows that note. He'll take you across."):TEXT("There's a skiff waiting. Keep your hands off the chain.");
    SecondLine=Ash?TEXT("When you reach Mirror Atoll, listen for the bell."):TEXT("Strike the black glass on Furnace Reef. He'll come up for air.");
