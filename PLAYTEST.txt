@@ -1,0 +1,24 @@
+SlopScape | Windows playtest
+
+By running this playtest you agree to these terms. You may install and play
+the packaged game for testing. Unreal Engine and licensed content are provided
+solely as incorporated in the game. They may be used, reproduced, displayed
+and performed only as needed to play the game.
+
+To the extent permitted by applicable law, the game is provided as is.
+The developer, Epic Games and other licensors expressly disclaim all
+representations, warranties, conditions and liabilities concerning Unreal
+Engine, its licensed technology and licensed content, including implied
+warranties of merchantability, fitness for a particular purpose and
+non-infringement. Mandatory rights under applicable law remain unaffected.
+
+Third-party materials remain the property of their respective owners.
+Third-party components are subject to their accompanying terms in Notices.
+The NVIDIA components are licensed for use within this game. You agree to
+respect NVIDIA's intellectual property rights, including the protections in
+Notices/Aftermath_NVAPI_License.txt. Separate open-source licenses govern
+their respective components.
+
+SlopScape uses Unreal® Engine. Unreal® is a trademark or registered trademark
+of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.

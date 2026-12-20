@@ -1,0 +1,13 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+BuildOutput/
+Content/
+.vs/
+*.sln
+*.pdb
+*.log
+*.zip
+*.sav
+*.lnk
